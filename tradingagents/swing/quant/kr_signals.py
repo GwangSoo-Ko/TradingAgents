@@ -354,7 +354,9 @@ def kr_crosscheck(
 
     For each of the last ``RULES.kr_crosscheck_sessions`` Yahoo sessions d ≤ D that has a
     Naver trend row, ``closePrice(d) − compareToPreviousClosePrice(d)`` must match Yahoo
-    ``Close(prev(d))`` within ``kr_crosscheck_tol_ticks`` ticks. A missing D row is skipped.
+    ``Close(prev(d))`` within ``kr_crosscheck_tol_ticks`` ticks. A missing D row is skipped, and
+    so is a row whose close pair Naver has not filled yet (``None``, only ever the newest row:
+    ``swing_naver.parse_trend``); it still counts for ``d_row_present``, its flows being there.
     A NaN Yahoo ``Close(prev(d))`` cannot be verified: the check fails as
     ``YAHOO_CLOSE_NAN <prev(d)>`` (PRICE_UNVERIFIED), never with an exception (N1).
     """
@@ -376,10 +378,13 @@ def kr_crosscheck(
         prev = prev_session(dates, d)
         if row is None or prev is None:
             continue
+        close, compare = row.close_price, row.compare_to_prev_close
+        if close is None or compare is None:
+            continue  # the close pair is not published yet: no pair, like a missing row
         if not math.isfinite(closes[prev]):  # NaN or ±inf: no usable Yahoo close
             return CrossCheck(False, pairs, d_row, f"YAHOO_CLOSE_NAN {prev.isoformat()}")
         yahoo_prev = D(closes[prev])
-        base = D(row.close_price) - D(row.compare_to_prev_close)
+        base = D(close) - D(compare)
         tol = RULES.kr_crosscheck_tol_ticks * tick_size(yahoo_prev, C.MARKET_KR)
         if abs(base - yahoo_prev) > tol:
             return CrossCheck(False, pairs, d_row, f"BASE_MISMATCH {d.isoformat()}")

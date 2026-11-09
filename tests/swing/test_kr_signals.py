@@ -301,6 +301,24 @@ def test_crosscheck_with_and_without_d_row():
     assert K.kr_crosscheck(frame, one, signal_date=SIGNAL).verified is True
 
 
+def test_crosscheck_skips_a_d_row_without_its_close_pair():
+    """A D row whose close pair Naver has not filled yet (``None``) gives no pair, like a
+    missing D row, but the flow row is there."""
+    frame = kr_breakout_frame()
+    rows = _flow_rows(frame, 5)
+    d = rows[-1]
+    rows[-1] = FlowRow(d.bizdate, d.foreign_net, d.institution_net, d.individual_net, None, None)
+    assert K.kr_crosscheck(frame, rows, signal_date=SIGNAL) == K.CrossCheck(
+        verified=True, pairs=4, d_row_present=True, detail="OK"
+    )
+    # the pair floor is unchanged: one older row fewer leaves 3 pairs
+    short = K.kr_crosscheck(frame, rows[1:], signal_date=SIGNAL)
+    assert (short.verified, short.pairs, short.detail) == (False, 3, "TOO_FEW_PAIRS")
+    # the flows of that row still count
+    summary = K.flow_summary(rows, adv20_shares=580_000.0, signal_date=SIGNAL)
+    assert summary is not None and summary.d_row_present is True
+
+
 def test_crosscheck_nan_yahoo_close_is_unverified():
     """N1: a NaN Yahoo close in the window is an unverified check, never an exception."""
     clean = kr_breakout_frame()

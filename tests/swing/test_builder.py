@@ -170,6 +170,26 @@ def test_source_failures_map_to_statuses():
     assert q.kr.price_verified is True and q.kr.crosscheck_pairs == 4
 
 
+def test_d_row_placeholder_close_pair_keeps_kr_flow_and_price_check():
+    """2026-11-09 22:30 KST, the first realtime lane: every trend payload's D row had flows and
+    a ``"-"`` close pair, the whole source was dropped as UNAVAILABLE and every KR entry went
+    PRICE_UNVERIFIED on a 0-pair cross-check. Now the D row gives no pair, nothing else."""
+    stock = kr_breakout_frame(with_future=True)
+
+    def flow_d_placeholder(ticker, as_of):
+        bizdate = as_of.astimezone(KST).date() + timedelta(days=1)
+        payload = _fakes.kr_trend_payload(stock, bizdate=bizdate)
+        payload[0] = {**payload[0], "closePrice": "-", "compareToPreviousClosePrice": "-"}
+        return parse_trend(payload, as_of)
+
+    q = _kr(kr_flow=flow_d_placeholder)
+    assert q.sources["kr_flow"] == C.SRC_OK
+    assert q.warnings == ()
+    assert q.kr.price_verified is True and q.kr.crosscheck_pairs == 4
+    assert q.kr.flow is not None and q.kr.flow["d_row_present"] is True
+    assert gates.pregate(q, BOOK, C.RunFlags("off", quant_only=True)).passed is True
+
+
 def test_budget_exhaustion_marks_remaining_sources_unavailable():
     log = FetchLog()
 

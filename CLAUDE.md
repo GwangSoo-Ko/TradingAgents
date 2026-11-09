@@ -519,6 +519,12 @@ It shares the package and `main.py`'s LLM block, nothing else.
   adaptive thinking, `max_tokens` 32000, Korean and the structured-call path are unchanged. The
   operator smoke is `scripts/smoke_swing_anthropic.py`. No stdout field, code, prefix or rc,
   `rules_hash` `0dca08ac3a8a` and golden fixtures changed.
+  On the signal night (seen at 22:3x KST) Naver's trend payload has the newest row's flows but
+  `"-"` in both `closePrice` and `compareToPreviousClosePrice`: `swing_naver.parse_trend` reads
+  that pair as `None` on the newest row only (`FlowRow` close fields are `int | None`; anywhere
+  else, or in one field alone, it is still a `ValueError`), and `kr_crosscheck` gives that row
+  no pair, like a missing D row, while `d_row_present` stays true (before, the whole source was
+  `UNAVAILABLE` and every realtime KR ENTRY was `PRICE_UNVERIFIED`; `CODE_VERSION` unchanged).
   The runner moves yfinance's sqlite caches to
   `<swing_cache>/yfinance` (`configure_yfinance_cache`, §2.8 step 5) before any yfinance use;
   `tests/swing/conftest.py` restores the location after each swing test. Tests never call a

@@ -180,6 +180,53 @@ def test_trend_rows_signed_and_cut_at_as_of(recorder):
     assert rows[2].close_price - rows[2].compare_to_prev_close == 71200
 
 
+def test_trend_newest_row_placeholder_close_pair_keeps_its_flows(recorder):
+    """The live 22:3x KST shape (2026-11-09): Naver publishes the newest session's flows before
+    its close pair, which reads ``"-"``; the flows stand and the close pair is ``None``."""
+    recorder.route = lambda url, params: [
+        _trend_row("20260918", "-", "-"),               # after as_of: dropped, never parsed
+        _trend_row("20260917", "-", "-"),
+        _trend_row("20260916", "71,200", "+100"),
+        _trend_row("20260915", "71,100", "-1,100"),
+    ]
+    rows = get_kr_investor_flow("005930.KS", AS_OF, **BUDGET)
+
+    assert [r.bizdate for r in rows] == [date(2026, 9, 15), date(2026, 9, 16), date(2026, 9, 17)]
+    newest = rows[-1]
+    assert (newest.foreign_net, newest.institution_net, newest.individual_net) == (
+        12000, -3000, -9000)
+    assert (newest.close_price, newest.compare_to_prev_close) == (None, None)
+    assert (rows[1].close_price, rows[1].compare_to_prev_close) == (71200, 100)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        # an older row is final: its placeholder is a broken payload
+        [_trend_row("20260917", "71,200", "0"), _trend_row("20260916", "-", "-")],
+        # only half of the newest close pair is a placeholder
+        [_trend_row("20260917", "-", "0"), _trend_row("20260916", "71,200", "+100")],
+        [_trend_row("20260917", "71,200", "-"), _trend_row("20260916", "71,200", "+100")],
+        # another empty marker is not the observed placeholder
+        [_trend_row("20260917", "", ""), _trend_row("20260916", "71,200", "+100")],
+        [_trend_row("20260917", "N/A", "N/A"), _trend_row("20260916", "71,200", "+100")],
+    ],
+    ids=["older-row", "close-only", "compare-only", "empty-string", "n-a"],
+)
+def test_trend_placeholder_close_elsewhere_still_fails_closed(recorder, payload):
+    recorder.route = lambda url, params: payload
+    with pytest.raises(ValueError):
+        get_kr_investor_flow("005930.KS", AS_OF, **BUDGET)
+
+
+def test_trend_placeholder_row_still_needs_numeric_flows(recorder):
+    bad = _trend_row("20260917", "-", "-")
+    bad["foreignerPureBuyQuant"] = "-"
+    recorder.route = lambda url, params: [bad, _trend_row("20260916", "71,200", "+100")]
+    with pytest.raises(ValueError):
+        get_kr_investor_flow("005930.KS", AS_OF, **BUDGET)
+
+
 def _notices(start: datetime, n: int, step: timedelta) -> list[dict]:
     return [{"datetime": (start - step * k).strftime("%Y-%m-%dT%H:%M:%S"),
              "title": f"공지 {k}"} for k in range(n)]

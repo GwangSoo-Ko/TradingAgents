@@ -345,6 +345,18 @@ Fork additions (not yet in an upstream release).
 
 ### Fixed
 
+- **Swing: 신호일 밤 네이버 trend 의 아직 비어 있는 D 행 종가가 KR 가격 검증을 막지 않는다.**
+  네이버는 한 세션의 수급을 종가보다 먼저 올린다: 신호일 밤(22:3x KST) 응답의 가장 새로운
+  행은 수급 값이 있고 `closePrice`·`compareToPreviousClosePrice` 가 `"-"` 다. 전에는
+  `parse_trend` 가 그 `"-"` 에서 `ValueError` 를 내 응답 전체를 버렸고(`kr_flow`
+  `UNAVAILABLE`·`FLOW_DATA_MISSING`), 지연 교차검증이 0쌍(`TOO_FEW_PAIRS`)이 되어 실시간 KR
+  ENTRY 가 모두 `PRICE_UNVERIFIED` 로 Pre-Gate 에서 멈췄다. 이제 가장 새로운 행의 두 칸이 모두
+  `"-"` 일 때만 그 행의 종가 쌍을 `None` 으로 읽고(`FlowRow.close_price`·
+  `compare_to_prev_close` 는 `int | None`) 수급은 그대로 쓴다; `kr_crosscheck` 는 그 행을 D 행이
+  없을 때처럼 쌍에서 빼고(`kr_crosscheck_min_pairs` 4 그대로) `d_row_present` 는 참으로 둔다.
+  더 오래된 행의 `"-"`, 두 칸 중 한 칸만 `"-"`, 그 밖의 빈 표기, 숫자가 아닌 수급은 전처럼
+  `ValueError`(fail-closed)다. 표준 출력 필드·코드·접두·rc, `rules_hash` `0dca08ac3a8a`,
+  `CODE_VERSION` `swing-0.5.7`, 골든 픽스처는 그대로다.
 - **Swing settle no longer keeps an unscorable plan pending forever.** A pending plan that
   still cannot be scored `SETTLE_EXPIRY_GRACE_WEEKDAYS` (10) weekdays after its holding window
   (a delisted ticker, bars that never arrive) is written as a `VOID` outcome whose `detail`

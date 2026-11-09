@@ -78,6 +78,7 @@ TRADABLE_OK = "tradable"
 STOCK_END_TYPE_STOCK = "stock"
 KST = ZoneInfo("Asia/Seoul")
 DEFAULT_FLOW_SESSIONS = 21
+TREND_PENDING_CLOSE = "-"  # the newest trend row's close pair before Naver fills it
 PAGE_SIZE = 20
 NO_NEWS_TEXT = "(no Korean news in the window)"
 
@@ -173,12 +174,15 @@ class KrQuoteStatus:
 
 @dataclass(frozen=True)
 class FlowRow:
+    """One trend row. The close pair is ``None`` only on the newest row of a payload whose close
+    pair Naver has not filled yet (``parse_trend``); such a row gives no cross-check pair."""
+
     bizdate: date
     foreign_net: int
     institution_net: int
     individual_net: int
-    close_price: int
-    compare_to_prev_close: int
+    close_price: int | None
+    compare_to_prev_close: int | None
 
 
 @dataclass(frozen=True)
@@ -309,21 +313,40 @@ def parse_basic(code: str, payload: Mapping[str, Any]) -> KrQuoteStatus:
     )
 
 
+def _pending_close(value: Any) -> bool:
+    return isinstance(value, str) and value.strip() == TREND_PENDING_CLOSE
+
+
 def parse_trend(payload: Sequence[Mapping[str, Any]], as_of: datetime) -> list[FlowRow]:
-    """Flow rows dated on or before ``as_of``'s KST date, ascending, one per date."""
+    """Flow rows dated on or before ``as_of``'s KST date, ascending, one per date.
+
+    Naver publishes a session's flows before its close pair: on the signal night (seen at
+    22:3x KST, 2026-11-09) the newest row has its flows and ``"-"`` in both ``closePrice`` and
+    ``compareToPreviousClosePrice``. That row keeps its flows with a ``None`` close pair. The
+    placeholder on any older row, in only one of the two fields, or any other blank marker is
+    a broken payload (``ValueError``), and the flows are always read strictly.
+    """
     cutoff = as_of.astimezone(KST).date()
-    by_date: dict[date, FlowRow] = {}
+    kept: list[tuple[date, Mapping[str, Any]]] = []
     for item in _require_list(payload, "trend"):
         bizdate = datetime.strptime(str(item["bizdate"]).strip(), "%Y%m%d").date()
-        if bizdate > cutoff:
-            continue
+        if bizdate <= cutoff:
+            kept.append((bizdate, item))
+    newest = max((d for d, _ in kept), default=None)
+    by_date: dict[date, FlowRow] = {}
+    for bizdate, item in kept:
+        close, compare = item["closePrice"], item["compareToPreviousClosePrice"]
+        if bizdate == newest and _pending_close(close) and _pending_close(compare):
+            close_price = compare_to_prev_close = None
+        else:
+            close_price, compare_to_prev_close = naver_int(close), naver_int(compare)
         by_date[bizdate] = FlowRow(
             bizdate=bizdate,
             foreign_net=naver_int(item["foreignerPureBuyQuant"]),
             institution_net=naver_int(item["organPureBuyQuant"]),
             individual_net=naver_int(item["individualPureBuyQuant"]),
-            close_price=naver_int(item["closePrice"]),
-            compare_to_prev_close=naver_int(item["compareToPreviousClosePrice"]),
+            close_price=close_price,
+            compare_to_prev_close=compare_to_prev_close,
         )
     return [by_date[d] for d in sorted(by_date)]
 
