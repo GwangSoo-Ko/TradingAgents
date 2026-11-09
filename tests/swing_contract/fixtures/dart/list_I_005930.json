@@ -1,0 +1,32 @@
+{
+ "list": [
+  {
+   "corp_cls": "Y",
+   "corp_code": "00999901",
+   "corp_name": "삼성전자",
+   "flr_nm": "삼성전자",
+   "rcept_dt": "20260705",
+   "rcept_no": "20260705800000",
+   "report_nm": "연결재무제표기준영업(잠정)실적(공정공시)",
+   "rm": "",
+   "stock_code": "005930"
+  },
+  {
+   "corp_cls": "Y",
+   "corp_code": "00999901",
+   "corp_name": "삼성전자",
+   "flr_nm": "삼성전자",
+   "rcept_dt": "20260410",
+   "rcept_no": "20260410800001",
+   "report_nm": "연결재무제표기준영업(잠정)실적(공정공시)",
+   "rm": "",
+   "stock_code": "005930"
+  }
+ ],
+ "message": "정상",
+ "page_count": 100,
+ "page_no": 1,
+ "status": "000",
+ "total_count": 2,
+ "total_page": 1
+}

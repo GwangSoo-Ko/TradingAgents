@@ -81,7 +81,7 @@ def fetch_returns(
         return None, None, None, None
 
 
-def settle_pending(ticker: str, memory_log, reflector, config: dict) -> None:
+def settle_pending(ticker: str, memory_log, reflector, config: dict, callbacks=None) -> None:
     """Settle ``ticker``'s pending decisions whose holding window has traded.
 
     Fetches returns for each same-ticker pending entry, generates reflections,
@@ -90,12 +90,16 @@ def settle_pending(ticker: str, memory_log, reflector, config: dict) -> None:
 
     Trade-off: only same-ticker entries are resolved per run.  Entries for
     other tickers accumulate until that ticker is run again.
+
+    ``callbacks`` (default ``None``) are run-level handlers for the reflection requests, which
+    happen before the graph runs; with none, the reflector is called exactly as before.
     """
     pending = [e for e in memory_log.get_pending_entries() if e["ticker"] == ticker]
     if not pending:
         return
 
     benchmark = resolve_benchmark(ticker, config)
+    extra = {"callbacks": list(callbacks)} if callbacks else {}
     updates = []
     for entry in pending:
         raw, alpha, days, resolution_date = fetch_returns(
@@ -111,6 +115,7 @@ def settle_pending(ticker: str, memory_log, reflector, config: dict) -> None:
                 alpha_return=alpha,
                 benchmark_name=benchmark,
                 holding_days=days,
+                **extra,
             )
         except Exception as exc:
             # Reflection calls a provider, and this runs on the way into a

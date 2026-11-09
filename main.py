@@ -11,10 +11,12 @@ Anthropic API 를 직접 부르는(ANTHROPIC_API_KEY) 계층형 Claude 실행이
 
 import argparse
 import datetime
+import sys
 from pathlib import Path
 
 from tradingagents.default_config import DEFAULT_CONFIG
 from tradingagents.graph.trading_graph import TradingAgentsGraph
+from tradingagents.llm_usage import LlmUsageRecorder, write_usage
 
 
 def _iso_date(value: str) -> str:
@@ -124,10 +126,14 @@ def main(argv=None) -> None:
     config = build_config()
     # selected_analysts defaults to all four; listed explicitly so the run scope
     # is obvious and easy to trim.
+    # Per-role token and cache usage of this run, written beside the report below. The
+    # recorder rides the graph's run config only (run_callbacks), so it counts this run's calls.
+    recorder = LlmUsageRecorder()
     ta = TradingAgentsGraph(
         selected_analysts=("market", "social", "news", "fundamentals"),
         debug=True,
         config=config,
+        run_callbacks=[recorder],
     )
     final_state, decision = ta.propagate(args.ticker, args.date)
     plan_obj = final_state.get("portfolio_decision_obj")
@@ -166,6 +172,12 @@ def main(argv=None) -> None:
     report_path = write_report_tree(
         final_state, args.ticker, save_path, header=build_report_header(args.ticker, config),
     )
+    # Usage file beside the report (llm_usage.json). Best effort: a failure changes neither
+    # the exit code nor stdout; one stderr line names the exception type only.
+    try:
+        write_usage(recorder, Path(report_path).parent, ticker=args.ticker, trade_date=args.date)
+    except Exception as exc:  # noqa: BLE001
+        print(f"llm_usage: {type(exc).__name__}", file=sys.stderr)
     print(f"Report saved: {report_path}")
 
 

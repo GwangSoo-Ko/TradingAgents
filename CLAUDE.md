@@ -18,6 +18,12 @@ tradingagents --portfolio book.json            # size decisions against a caller
 tradingagents backtest NVDA,AAPL --start 2026-01-05 --end 2026-03-30   # score past decisions over a date grid
 python -m cli.main                             # equivalent to running the CLI from source
 python main.py TICKER [DATE]                   # the alpha-pulse runner (직접 Anthropic API 의 계층형 Claude, ANTHROPIC_API_KEY; Korean, KR vendors)
+python swing_main.py entry TICKER [DATE] [--quant-only] [--historical] [--dev] [--trace N]   # swing pipeline (see "Swing pipeline")
+python swing_main.py entry 005930.KS --quant-only   # P1: deterministic quant-only shadow plan (LLM 0)
+python swing_main.py entry 005930.KS   # P2: LLM ENTRY (shadow unless TRADINGAGENTS_SWING_LIVE=entry)
+python swing_main.py manage TICKER POSITION_ID [DATE] [--dev] [--trace N]   # P3: deterministic MANAGE over the stored ENTER
+python swing_main.py settle [DATE] [--trace N]
+python swing_main.py backtest 005930.KS,000660.KS --start 2026-09-01 --end 2026-09-30 [--llm]   # P4A: operator-only backtest (alpha-pulse never runs it)
 ```
 
 Tests (pytest config in `pyproject.toml`, `testpaths = ["tests"]`):
@@ -26,17 +32,21 @@ pytest                                  # full suite — runs without API keys o
 pytest -m unit                          # markers: unit / integration / smoke
 pytest tests/test_memory_log.py -k append   # single test
 TZ=Asia/Seoul python3.11 -m pytest -q   # the production runtime (alpha-pulse runs Python 3.11 in KST)
+pytest tests/swing tests/swing_contract   # the swing pipeline (offline; also runs on Python 3.10)
 ```
 
-Claude 스모크(실호출, 각각 작은 호출 2개). 직접 API 스모크가 main.py 의 것이다:
-`main.build_config()` 의 실제 블록으로 빠른 계층과 PM 심판을 fork 의 `NormalizedChatAnthropic`
-으로 만든다(max_tokens 32000 비스트리밍, thinking adaptive, `output_config.effort`, 심판은
-`tool_choice` auto 구조화 호출). `--dry-run` 은 키 없이 오프라인으로 요청 쌍만 출력한다.
-Vertex 스모크는 `VertexAnthropicClient` 가 만드는 요청 꼴을 확인한다(ADC 인증; 기본 프로젝트 없음):
+Claude 스모크(실호출, 각각 작은 호출 2개; 둘 다 `--dry-run` 은 키 없이 오프라인으로 요청 쌍만 출력).
+`scripts/smoke_anthropic_thinking.py` 는 main.py 의 것이다: `main.build_config()` 의 실제 블록으로
+빠른 계층과 PM 심판을 fork 의 `NormalizedChatAnthropic` 으로 만든다(max_tokens 32000 비스트리밍,
+thinking adaptive, `output_config.effort`, 심판은 `tool_choice` auto 구조화 호출).
+`scripts/smoke_swing_anthropic.py` 는 같은 직접 API 로 swing 의 정확한 블록을 swing resolver 를 거쳐
+빠른 호출 하나와 깊은 구조화 호출 하나로 확인한다; swing P2 그림자 게이트 전에 한 번 돌린다:
 ```bash
 ANTHROPIC_API_KEY=... python scripts/smoke_anthropic_thinking.py [--dry-run]
-GOOGLE_CLOUD_PROJECT=<your-gcp-project> python scripts/smoke_vertex_thinking.py
+ANTHROPIC_API_KEY=... python scripts/smoke_swing_anthropic.py [--dry-run]
 ```
+`scripts/smoke_vertex_thinking.py` 는 Vertex 공급자(`VertexAnthropicClient`, ADC 인증; 기본 프로젝트
+없음)가 만드는 요청 꼴을 따로 확인하는 스크립트로 남아 있다(main.py·swing 과 무관).
 
 Docker (multi-stage; runtime image is `python:3.12-slim` with non-root `appuser`):
 ```bash
@@ -180,7 +190,344 @@ Two independent mechanisms, both rooted at `~/.tradingagents/` (override base di
 
 **Reports** — `tradingagents/reporting.py:write_report_tree(final_state, ticker, save_path, *, header=None)` writes `complete_report.md` plus the per-section files. `main.py` and the CLI pass `header=cli/report_meta.py:build_report_header(...)` (company label + per-role model table).
 
+**Token usage (`main.py` only)** — `tradingagents/llm_usage.py:LlmUsageRecorder` is a LangChain callback given to the graph as `TradingAgentsGraph(run_callbacks=[...])`, which reaches the run config only (never a client constructor), so it sees this run's chat-model requests with their LangGraph node (`metadata["langgraph_node"]`; no node = `"(unattributed)"`). After `write_report_tree`, `main.py` writes `llm_usage.json` into the report folder beside `complete_report.md` (schema `llm_usage/1`: per node `model`, `requests`, `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`; `total`; `ticker`, `trade_date`; `input_tokens` is the sum `langchain-anthropic` reports, cache read and write tokens included). A reply without usage counts the request and zero tokens. The write is best effort: a failure leaves the exit code and the three stdout lines unchanged and prints one stderr line `llm_usage: <ExceptionType>`. The swing pipeline and the CLI do not write it.
+
 The old per-agent BM25 memory (`FinancialSituationMemory`) and `reflect_and_remember()` are removed — don't re-introduce per-agent memory; everything goes through `TradingMemoryLog`.
+
+### Swing pipeline (`swing_main.py`, `tradingagents/swing/`)
+
+A separate short-term (2–10 session) swing pipeline, designed in
+`docs/superpowers/specs/2026-10-06-swing-pipeline-design.md`; alpha-pulse runs
+`python swing_main.py entry|manage|settle ...` by path and reads its stdout (contract:
+`docs/INTEGRATION.md` §1c); `swing_main.py backtest` is an operator tool alpha-pulse never runs.
+It shares the package and `main.py`'s LLM block, nothing else.
+
+- **Entry point.** `swing_main.py` snapshots `os.environ` **before** `import tradingagents`
+  loads `.env`, blanks every `TRADINGAGENTS_*` (env and `.env`/`.env.enterprise`), then calls
+  `tradingagents/swing/runner.py:main(argv, environ=snapshot)`. Swing settings
+  (`contract.SWING_ENV_NAMES`) are read only from that snapshot (`swing/config.py`); no swing
+  module reads `os.environ`.
+- **Runner order** (`runner.py`): platform → argv → ticker/market → env, config, clock → date →
+  book → stdout firewall (fd 1 → stderr) + `SIGALRM` timeout → execute → re-validate → output
+  guard → contract lines. rc 0 prints exactly 3 lines (settle and backtest: 1); rc 1/2/3 print
+  nothing on stdout; rc 3 is `SWING_INPUT_ERROR: <CODE>` on stderr. `backtest` has its own path
+  (`prepare_backtest`, `_run_backtest`, `_BacktestAlarm`); the entry/manage/settle path is
+  untouched by it.
+- **Where the contract lives.** Vocabulary, prefixes, codes, env names and rc table:
+  `swing/contract.py` only (AST rules forbid redefining them elsewhere); numbers: `swing/rules.py`
+  (`RULES`, `rules_hash`, no env override); tick table and price limits: `swing/quant/ticks.py`;
+  emitted models: `swing/schemas.py`; book input: `swing/book.py`; golden payloads:
+  `tests/swing_contract/fixtures` (generated by `python -m tests.swing_contract.golden --write`,
+  never regenerated to make a test pass).
+- **Isolation rules.** Nothing outside `tradingagents/swing/**`, `tradingagents/dataflows/swing_*.py`,
+  `swing_main.py`, `tests/swing*` and `scripts/smoke_swing_anthropic.py` imports a swing module;
+  swing never calls `set_config` (all config reads run inside `run_config`); swing writes only
+  under its own roots (`<TRADINGAGENTS_RESULTS_DIR>/swing`, `<TRADINGAGENTS_CACHE_DIR>/swing`) and
+  never into long-term caches, logs or the memory log; no file that existed before swing
+  (baseline `1621a91`) is modified except `CLAUDE.md`, `docs/INTEGRATION.md`, `CHANGELOG.md`.
+  Swing source stays Python 3.10-compatible; `tests/swing*` never skip below 3.11.
+- **Status (provider switch, `CODE_VERSION = "swing-0.5.7"`).** Standard `entry TICKER [DATE]` runs the LLM
+  ENTRY workflow (`swing/setup.py:build_entry_workflow`) `Swing Quant -> Swing Pre-Gate -> Swing
+  Setup Analyst -> Swing Catalyst Flow Analyst -> Swing Sentiment Analyst -> Swing Long Advocate
+  -> Swing No-Trade Skeptic -> Swing Trader -> Swing Risk Gate -> Swing Risk Critic -> Swing
+  Portfolio Manager -> Swing Plan Validator`; only a Pre-Gate or Risk Gate refusal or a Setup,
+  Trader or Risk Critic miss (a request-cap stop included) ends in the deterministic `Swing Early
+  Exit`; a PM miss ends in the Swing Plan Validator.
+  Setup `no_setup`, Trader `NO_TRADE` and Risk Critic `reject` are advisory and reach the Swing
+  Portfolio Manager, the CIO. The agents live in `tradingagents/swing/agents/` (`llm.py` call
+  helpers and the request counter, `picks.py` number-free pick schemas whose bracket ids are a
+  per-run `Literal` of this run's menu, `prompts.py` the spec §4.3 blocks, one module per role
+  with its §4.4 template); the
+  long-term `create_sentiment_analyst` runs unmodified inside the swing wrapper
+  `agents/sentiment.py`. The LLM block is `main.py`'s: provider `anthropic` (the Anthropic API direct, credential
+  `ANTHROPIC_API_KEY` in the process environment), Sonnet 5.5 at `high`
+  for the quick roles, Opus 5.5 at `xhigh` for `swing_portfolio_manager`, adaptive thinking,
+  `max_tokens` 32000, Korean (`SwingTradingGraph._llm_for` over four borrowed
+  `TradingAgentsGraph` resolver methods; a role outside `contract.SWING_ROLE_KEYS` is a
+  `KeyError`). The judgement nodes (Setup, Catalyst, Trader, Risk Critic, CIO) make structured calls
+  only through the shared `auto_tool_structured_output` on the swing `SingleCallTools` adapter (the
+  one re-ask binds the same adapter directly) (`tool_choice` `{"type": "auto",
+  "disable_parallel_tool_use": true}`): never a forced `tool_choice`, never a free-text retry of a
+  judgement node. The reused sentiment node still uses
+  `OneAnswerModel.with_structured_output(schema, include_raw=True)` with plain `"auto"`.
+  `SwingCallCounter` counts every chat-model request against `RULES.llm_request_cap["entry"]` =
+  16 (a gating node that finds the cap reached ends the run `REVIEW(LLM_BUDGET_EXCEEDED)`); the
+  reused sentiment node is counted but never blocked. A gating miss (Setup, Trader, Critic, PM)
+  is `REVIEW(<ROLE>_MISS)`; a Catalyst, Sentiment or debate miss only warns and drops the plan to
+  the reduced tier (`TIER_REDUCED_EVIDENCE_MISS`, degraded). A reply that calls its schema tool
+  more than once is a `SCHEMA_INVALID` miss, never its first call; the reused sentiment node's
+  model is wrapped in `agents/sentiment.py:OneAnswerModel`, which refuses a reply with two
+  schema answers (the node then takes its own free-text fallback, whose missing header is
+  `HEADER_UNPARSED` -> `SENTIMENT_ANALYST_MISS`). A node that turns an exception into a miss
+  (the LLM nodes, the sentiment wrapper, the debaters, the Risk Gate) or a validator that turns
+  one into `VALIDATION_FAILED` (Swing Plan Validator, Swing Early Exit, Swing Manage Validator)
+  names it on stderr as `[swing error] <role or node>: <code> <ExceptionType>`
+  (`agents/llm.py:report_error`; the escaped message, at most 200 characters, only from
+  `--trace 1`); a structured node's model miss without an exception (`NO_TOOL_CALL`,
+  `SCHEMA_INVALID`, `CUT_SHORT`) writes the code-built line `[swing error] <role>: <miss_code>
+  <summary>` at every trace level (`agents/llm.py:report_miss`). Since `swing-0.5.2` (spec §12.7; design
+  `docs/superpowers/specs/2026-10-16-swing-cio-information-design.md`) the Swing Portfolio
+  Manager is the CIO and decides every candidate the code gates passed, so on the LLM path every
+  `NO_TRADE` a model decides is `decided_by: PM` (`PM_<reason>`; `SETUP_NONE`, `TRADER_*` and
+  `CRITIC_REJECT` stay in the vocabulary for stored plans, no longer produced on this path).
+  The Trader always names a bracket (`SwingTraderPick.bracket_id` is required for PROPOSE and
+  NO_TRADE alike) and the Risk Gate checks it; a Risk Gate refusal still ends `NO_TRADE`
+  (`RISK_GATE`) with no CIO call. A Critic `reject` forces the reduced tier like `reduce_risk`
+  (`TIER_REDUCED_CRITIC`), and `no_setup` counts as grade C (`TIER_REDUCED_SETUP_C`)
+  (`validator.forced_tier_reasons`). The CIO answers in a memo (`picks.SwingPMPick`, no numeric
+  field): decision, tier, `reduced_for` (a reduced ENTER names the remaining risk from
+  `contract.REDUCED_FOR_CODES`), `no_trade_reason`, `decisive_evidence`, `objections` (each with
+  a source from `contract.OBJECTION_SOURCES`), `would_be_wrong_if` and `thesis`. The memo check
+  runs after the parse (`portfolio_manager.memo_coverage_gaps`): a memo that skips a required
+  objection (ENTER: the skeptic when its debate side spoke, each Critic concern code and each
+  refusal; NO_TRADE: the advocate when its side spoke, a Trader PROPOSE and a Critic `acceptable`),
+  a NO_TRADE without a reason or an ENTER whose `risk_tier` and `reduced_for` disagree is asked once
+  more (since `swing-0.5.4`, the structured re-ask below) and is a `SCHEMA_INVALID` `PM_MISS` only
+  when that re-ask also fails or cannot be made; a NO_TRADE's tier and `reduced_for` are moot and
+  normalized. The plan record stores
+  the whole memo as `pm_memo` beside `pm_thesis` and each role's advice as `recommendations`
+  (standard variant only; never on stdout), and `5_decision/portfolio_manager.md` renders the
+  memo. Each role reads the brief sections its instructions ask it to judge (the section tuples
+  are `ROLE_INPUTS` in `agents/decision_facts.py`, which also holds `PM_SECTIONS` and
+  `render_decision_facts`, the code-built facts block the CIO receives: forced tier reasons,
+  resulting tier, sizing of the named bracket, execution status, node misses, each role's
+  recommendation and what each role saw); the Risk Critic's concern codes are the subset
+  `contract.CRITIC_CONCERN_CODES` and it no longer reads the debate. The brief also carries new
+  evidence (pre-signal volume against ADV20 shares, up/down-session volume, the 250-session
+  high in ATR, the signal close's ATR distance to the invalidation level) and, in
+  `track_record`, the same-level retries of `swing_prior_plans` (claimed plans with a scored
+  bracket -- ENTER, shadow or a NO_TRADE scored as a counterfactual; results only for taken
+  plans -- of the same variant, ticker and setup kind whose entry level (the trigger, or a LIMIT
+  entry's limit) lies within `rules.SAME_LEVEL_TRIGGER_ATR` ATR of tonight's over the last
+  `rules.SAME_LEVEL_LOOKBACK_SESSIONS` weekdays; both are `rules.py` module constants outside
+  `SwingRules`, part of `rules.backtest_constants()`). With the default
+  `TRADINGAGENTS_SWING_LIVE=off` every would-be ENTER prints `NO_TRADE(ENTRY_DISABLED, …)` plus a
+  non-executable `shadow` with `pm_decision: "ENTER"` (`decided_by: VALIDATOR`); KR with
+  `LIVE=entry` prints the executable ENTER (in P3 `LIVE=full` is the same), and switching it on
+  is an operator act after the P2 shadow gate (`tests/swing_contract/README.md`, "P3 operator
+  gate"); a KR Naver quote whose `localTradedAt` is older than the signal session is
+  `KR_STATUS_UNVERIFIED` at the Pre-Gate (`gates._quote_predates_signal`); US is always
+  `MARKET_SHADOW_ONLY`. `entry
+  --quant-only` stays the LLM-free baseline `Swing Quant -> Swing Pre-Gate -> Swing Quant Pick ->
+  Swing Plan Validator`: always `NO_TRADE`, a Pre-Gate result or the quant pick as a
+  non-executable `shadow` (`pm_decision: null`, `decided_by: QUANT_ONLY`) with the execution-gate
+  codes `QUANT_ONLY[, ENTRY_DISABLED, MARKET_SHADOW_ONLY, HISTORICAL, DEV_MODE, TOO_LATE]`.
+  Plans are claimed per `(ticker, signal_date, mode, variant)` in
+  `<swing_root>/store/swing_store.jsonl` (`--dev`/`--historical` -> `store/nonrealtime.jsonl`),
+  and each store file is parsed once per run (`store.StoreView`); a re-run replays the stored
+  lines with no model call (`SWING_REPLAY` on stderr), and another trade date for the same
+  signal session answers `NO_TRADE(ALREADY_DECIDED)`. `python swing_main.py settle [DATE]`
+  bar-walks every pending claimed plan of the operational store (`swing/evaluate.py`,
+  `swing/settle.py`; DATE -> cut-off DATE 21:30 KST) and appends one outcome per plan; a plan
+  that still cannot be scored `rules.SETTLE_EXPIRY_GRACE_WEEKDAYS` (10) weekdays after its
+  holding window is voided, never on a run that cannot fetch the market's benchmark. Every
+  report section passes `reporting.neutralize_report_text`, so model prose and fetched titles
+  cannot put a rating label or the long-term plan token into a report file as the long-term
+  rating reader reads it (every `str.splitlines` boundary, NFKC spellings), and a lone
+  surrogate is written as U+FFFD (the store keeps it as its JSON escape). `manage TICKER
+  POSITION_ID [DATE]` runs the deterministic MANAGE workflow
+  (`swing/setup.py:build_manage_workflow`; no `llm_for`, no model, no client: `SWING_STATS.llm`
+  `requests` 0 of `RULES.llm_request_cap["manage"]` = 6) `Swing Quant ->
+  Swing Manage Pre-Check -> Swing Manage Validator`. Before the firewall the runner looks the
+  position's `entry_plan_id` up in the operational store (`store.StoreView.entry_plan`; the view
+  is reused by `SwingTradingGraph.run_manage`): no entry plan of that id for the ticker is rc 3
+  `ENTRY_PLAN_NOT_FOUND`, one that is not a standard-variant ENTER or does not validate is rc 3
+  `ENTRY_PLAN_NOT_EXECUTABLE`, and a `fill_date` not after the plan's `signal_date` or after the
+  date of its `stale_after` is rc 3 `BOOK_INVALID`. `tradingagents/swing/quant/manage.py` holds
+  the manage arithmetic (the recovered `c_ceil`, held index sessions, R multiples, the
+  `exit_before` update) and `quant/gates.py:manage_precheck` the rules: verify first
+  (`DATA_UNAVAILABLE`, `DATA_STALE`, `BAR_NAN`, `PRICE_UNVERIFIED`, `QUANT_ERROR`,
+  `SESSIONS_MISMATCH` -> `REVIEW` by `MANAGE_RULES`), then the forced rules in
+  `contract.FORCED_CODES` order (-> `EXIT`, `NEXT_OPEN`, 100), else `HOLD [NO_CHANGE]` whose
+  `exit_before` only moves earlier (`EVENT_UNAVOIDABLE` when the new reaction date is on or
+  before the next weekday). The Naver basic forces `ALERT_OR_HALT` only on a recorded halt value
+  (`gates.KR_BASIC_HALT_STOP_NAMES` / `KR_BASIC_HALT_TRADABLE_STATUSES`, empty in P3); a missing
+  field, a quote older than the signal session or any other value is a degraded HOLD with
+  `KR_STATUS_UNVERIFIED`. `validator.py:materialize_manage` raises `ForcedExitError` (rc 1,
+  nothing written) for a forced EXIT it cannot build and turns any other failure into
+  `REVIEW(VALIDATION_FAILED)`; under `--dev` a computed HOLD or EXIT becomes `REVIEW(DEV_MODE)`
+  with `shadow_action` (a computed REVIEW stays as computed), written to `nonrealtime.jsonl`. A
+  same-night re-run replays; another trade date for the same signal session answers
+  `REVIEW(ALREADY_DECIDED)`. The report holds `4_manage/precheck.md` and `5_decision/manage.md`.
+  Every swing report file (each section file and `complete_report.md`, entry and manage, and the
+  minimal report of an `ALREADY_DECIDED` answer) ends with `reporting.TIER_WORDS_LINE`, a fixed
+  line naming all five long-term tier words with no label, so the long-term single-tier-word
+  fallback of `agents/rating.py:extract_rating` never reads a rating from it (a manage EXIT's
+  "sell 100%" read as Sell before); since P4A `neutralize_report_text` also wraps a tier word
+  written after a rating label anywhere in a line in backticks (`reporting.LABEL_ANYWHERE_RE`, a
+  copy of the long-term regex pinned by a drift test), so all three long-term reader passes read
+  `REVIEW` from every swing report file, and the autouse fixture
+  `tests/swing/conftest.py:_no_swing_report_reads_as_a_rating` checks every test's report tree.
+  P4A's F1 rule: a KR signal-day bar outside the KRX daily band of its base price (since
+  `swing-0.5.3` Naver's `basePrice(D)` on the verified path, the previous stock close on the
+  fallback path; `ticks.in_daily_band`: one tick of margin above, at least the tick size at the
+  base below, which also holds the draft limit formula's limit-down close; the formula is pinned
+  to the published KRX pairs by `tests/swing/test_limits_published.py`) is `PRICE_UNVERIFIED`
+  (ENTRY checks the open, high,
+  low and close at the Pre-Gate, MANAGE the close); a MANAGE night whose only failure is that
+  band (`gates._band_only`) skips `STOP_BREACHED`/`INVALIDATION_CLOSE` and still runs the
+  non-price forced rules (`EXIT` with `forced_by`, `[PRICE_UNVERIFIED, …]` in contract order,
+  degraded, claimed), else `REVIEW [PRICE_UNVERIFIED]`. Every KR list-source status but OK is
+  unverified (`gates.source_unverified`). `python swing_main.py backtest TICKERS --start DATE
+  --end DATE [--llm]` (`tradingagents/swing/backtest.py:run_swing_backtest`) runs a date-major
+  grid of historical ENTRY cells (quant-only; with `--llm` also the standard cell, refused as
+  `CONTAMINATED_PRE_CUTOFF` before 2026-07-01, an `LLM_ERROR` breaker after 3 cells) at live
+  level off and with no book into `<swing_root>/backtest/<backtest_id>/` (`backtest_id` hashes the
+  request, `rules_hash`, `CODE_VERSION` and `rules.backtest_constants()`): a run store whose
+  dates are settled before their cells, a `cells.jsonl` ledger (`ALREADY_IN_SWING`,
+  `CONTAMINATED_PRE_CUTOFF`, `CELL_TIMEOUT`; only the run's own lines count,
+  `backtest.run_ledger`), forward-only resume under a run lock (a grid that gained a date before
+  what the directory holds, or a `manifest.json` that is not the request's identity, stops the
+  run),
+  `summarize_swing` into `summary.json`/`summary.md`, a seed-fixed random-entry baseline, and one
+  `SWING_BACKTEST_JSON:` stdout line (`schemas.SwingBacktestSummary`). Its sources are
+  `quant/builder.py:BacktestSources` (an exact-response memo of the Naver basic, notice and news
+  pages, a DART range memo, US earnings and identity once per ticker); non-realtime ENTRY builds
+  page the KOSCOM notices up to `rules.HISTORICAL_NOTICE_MAX_PAGES` (10), mark an incomplete KR
+  news fetch `PARTIAL`, expect a historical US session from the index frame and end the US news
+  window on the ET date before `as_of`'s (the US entry session follows `as_of`). No `SwingRules`
+  field changed (`rules_hash` `0dca08ac3a8a`); the P4A numbers are `rules.py` module constants
+  outside it. Since `swing-0.5.1` (spec §12.6, after the first real-model run refused every ENTER
+  as `PM_DATA_DOUBT`) the Swing PM's brief also holds the trend, setup, event, flow, status and
+  disclosure sections, and since `swing-0.5.2` every section but `manage`. A setup now has the line
+  `invalidation: after the fill, a close below X exits at the next open (signal close C, d ATR
+  above/below it)` (or `none for this setup`) and the line `score terms: ... = N[, capped at 100|,
+  floored at 0]`; the scanner-conditions line `every {KIND} candidate passed (scanner
+  conditions: ...): ...` and, since `swing-0.5.6`, the limits line precede the values line
+  (`evidence:` before `swing-0.5.6`); the bracket table has 12 columns with
+  `invalidation (close below, from the fill)` right after the stop; a historical run's data
+  status carries one `STRUCTURAL (historical run)` line naming the sources that are missing on
+  every historical run (not a signal, no reason to lower confidence or the tier), which the Trader
+  (since `swing-0.5.5`), the Risk Critic and the CIO prompts repeat through
+  `prompts.structural_gaps_note`.
+  Since `swing-0.5.3` (P4B-2, spec §12.8; design
+  `docs/superpowers/specs/2026-10-20-kr-bar-verification-design.md`) every KR stock bar is
+  verified against Naver and wrong bars are corrected (`quant/kr_bars.py`: `verify`, never
+  raising; `verify_with` for settle and backtest). Naver is the daily list (raw KRX rows with
+  `basePrice`, page cap `rules.KR_DAILY_LIST_MAX_PAGES` 8), the KRX minute bars (the signal
+  session's regular bar, cut at 15:40, ~7 sessions kept) and the adjusted chart (corporate-action
+  dates and factors only); the three loaders and the bar store are in
+  `dataflows/swing_naver.py` (`get_kr_daily_list`, `get_kr_minute_bars`, `get_kr_adjusted_chart`,
+  `load_kr_bar_store`, `save_kr_bar_store`), reached through `QuantFetchers.kr_daily` /
+  `kr_daily_store` (`None` = not configured: today's Yahoo-only rules, which every existing fake
+  keeps). Genuine KRX mid-price highs and lows since 2025-03-04 (`ticks.is_kr_midpoint`,
+  `ticks.kr_price_shape_ok`) pass when Naver confirms them. Two frames: `raw` (corrected KRX
+  prices; cross-check, tick history, band, `locked`, day-1 limits) and `adj` (earlier rows scaled
+  by Naver base-price factors of events on or before the signal session; indicators, brackets,
+  brief, MANAGE, settle walk), with `adj(D) = raw(D)`. A failed or empty list, an incomplete list
+  (`list_incomplete`; `UNCOVERED` is recorded only for rows older than the listing start and for
+  in-span sessions the list lacks), an unconfirmable corporate action or an unusable chart is the
+  fallback path (`bars_path` `NAVER_FALLBACK`, `bars_detail` names the cause, also in
+  `SWING_STATS` `source_detail.kr_daily`): the Yahoo frame under the stricter Yahoo-only tick
+  rule; a missing minute answer blocks only D (`SIGNAL_BAR_UNVERIFIED`; `BARS_UNVERIFIED` for the
+  strict window; `source_detail.kr_daily` `minute_unavailable`), and so does a realtime D minute
+  bar whose high or low lies outside D's list row. Verification reads the last 800 days before
+  `as_of` (`kr_bars.FRAME_LOOKBACK_DAYS`, `lookback_frame`), whatever start the same-day bar
+  cache has. Settle runs the same `verify_with` (the `live_bars` refetch of an expired plan
+  included) and anchors `adj` at its own `as_of`; a fallback is `KrBarsUnavailableError`: the
+  plan stays pending as an error and is never expiry-voided (P-11; stderr `swing settle: <ticker>
+  <plan_id>: KrBarsUnavailableError: <detail>`, which on the live-refetch path names the first
+  fetch's exception). Every runner `settle` (`hold_unconfirmed_signal_bar`, any DATE) also keeps
+  a KR plan pending when Naver could not confirm the signal-session bar (`<detail>`
+  `SIGNAL_BAR_UNVERIFIED`: a failed minute request, no D list row, a failed check, no later list
+  session); the backtest engine does not. Settle asks `kr_daily` once per distinct pending KR
+  ticker and stops after `rules.SETTLE_KR_DAILY_BREAKER` (2) consecutive transport failures
+  (`naver_down`). A plan claimed on a fallback night can later void as `VOID_CORP_ACTION` if a
+  verified settle sees a corrected signal bar. The operational KR bar store
+  `<swing_cache>/kr_bars/<SAFE_TICKER>.json` is written only by `entry`/`manage` without
+  `--dev`/`--historical` and by `settle` with no DATE or today's DATE (`persist_kr_bars`); a
+  `--dev` realtime ENTRY or MANAGE reads it but never writes it, and `--historical`, `backtest`
+  and `settle <earlier DATE>` neither read nor write it. A failed store write never fails the
+  run: `entry`/`manage` record it in `source_detail.kr_bars_store`, `settle` writes one stderr
+  line `swing settle: kr_bars_store <ExceptionType>`. Backtest: `BacktestSources` wraps
+  `kr_daily` only when the base has one (kept per ticker only for a complete list with its chart;
+  `kr_daily_store` is `None`), `SWING_STATS` `requests` has a `naver_daily` counter, and
+  `random_baseline` verifies once at its own `as_of` (its last 800 days) and draws on `adj`; the
+  list pages from today, so only KR cells more than about a year before the run date take the
+  fallback path (`list_incomplete`). The plan
+  record has a `kr_bars` key (the audit summary, `None` on `ALREADY_DECIDED` records), the report
+  `1_quant/kr_bars.md` (ENTRY) or `4_manage/kr_bars.md` (MANAGE) exists only when `bars_path` is
+  set, and the LLM brief gets one `data_status` line. No `SwingRules` field changed (`rules_hash`
+  `0dca08ac3a8a`, the four new numbers, `SETTLE_KR_DAILY_BREAKER` included, are `rules.py`
+  module constants in `_BACKTEST_CONSTANT_NAMES`), no stdout field, code, prefix or rc moved,
+  and the golden fixtures stayed byte-identical. After a correction the delayed cross-check is
+  Naver against Naver (design §5.14 #14).
+  Since `swing-0.5.4` (P4B-3, spec §12.9; design
+  `docs/superpowers/specs/2026-10-22-swing-structured-miss-design.md`) every structured miss of a
+  judgement node leaves a cause and the first-reply failures that used to end a night are
+  prevented (diagnostics and prevention only: no stdout field, code, prefix or rc, `rules_hash`
+  `0dca08ac3a8a` and the golden fixtures unchanged). (1) One schema call per reply: the node's
+  model is wrapped in `SingleCallTools`, which limits the model to one tool use per reply
+  (`disable_parallel_tool_use` refuses nothing; the two-call guard remains). (2) One
+  structured re-ask: a single call that fails pydantic validation, in a first reply the helper
+  did not already re-ask, and a CIO memo that fails `memo_coverage_gaps`, are asked once more
+  with a code-built English correction (`agents/miss_detail.py`: the field path and its
+  requirement, or only the missing objection sources; never a model value or message and never a
+  decision), when the node's budget allows, at most 2 requests per node on every path (the
+  helper's own prose re-ask and this re-ask are never both used), and the re-asked answer is the
+  node's answer whatever its CIO decision (`first_decision` records a changed one). A cut-short
+  reply, a reply with two calls, an exception and a spent budget are not re-asked. (3) Enum folding:
+  the six enum fields (`overall_grade`, `decision`, `verdict`, `risk_tier`, `catalyst_bias`,
+  `flow_bias`) accept a value that, after trim, space or hyphen to `_` and `casefold`, equals the
+  field's own `Literal` value (`picks.fold_token`; no translation, synonym or partial match);
+  `no_trade_reason` and `concern_codes` stay lenient (an unknown value is `other`), `reduced_for`
+  keeps `enum_token` and bracket ids keep `normalize_id`. (4) The cause: a miss or a re-ask adds an
+  optional `detail` (none on a first-call `LLM_ERROR` or `LLM_BUDGET_EXCEEDED`) to the node's
+  `swing_llm_log` entry (`schema_calls`, `stop_reason`, `output_tokens`, `errors` as `loc:type`,
+  `memo_gaps`, `reask`, `reask_skipped`; code-built, no model text), which reaches the store
+  record's `llm.misses` (`{role, miss_code[, detail]}`), a new `llm.reasks` (`{role, detail}`,
+  present only for a node answered after a re-ask), `SWING_STATS.llm` and the `--trace 1` node
+  line (`reask=<kind>`: `validation`, `memo` or `no_call`); a clean node keeps today's exact shape.
+  `--trace 2` also prints each schema call's arguments as sorted JSON under the `[swing raw]
+  <role>` header, the only place model text reaches stderr.
+  Since `swing-0.5.5` (P4B-4, spec §12.10) the Swing Trader also reads the brief's `data_status`
+  and `kr_status` (`trader.TRADER_SECTIONS`, in the CIO's order), so it checks the after-market
+  price, price limits, designations and notices the No-Trade Skeptic argues from and the source
+  status its `data_doubt` reason judges; on a historical run its rationale line ends with
+  `STRUCTURAL_GAPS_NOTE` and the Trader's own `trader.TRADER_STRUCTURAL_RULE` (the absence rule
+  does not apply to those sources or to what they leave blank: no confidence cut, not a
+  weakness, left out of the rationale; `TRADER_KR_QUOTE_CLAUSE` names the after-market price
+  only when the brief's `kr_quote` source is `NOT_PIT`, so a US build gets the rule without it).
+  With the shared note alone, on the `no_trade_reason` line, the live Trader still cut its
+  confidence for them on 41 of 46 P4B-1 nights; moved to the rationale line with the rule, 3 of
+  46. Prompt only: no stdout field, code, prefix or rc, `rules_hash` `0dca08ac3a8a` and the
+  golden fixtures unchanged; the CIO's "What each role saw" Trader line follows the tuple.
+  Since `swing-0.5.6` (P4B-5, spec §12.11) the brief states in code what the roles had misread
+  (on 45 P4B-1 CIO memos, 29 wrong claims in 19 memos, which decided 5 of them): the
+  pre-signal volume line prints D−5..D−1 oldest to newest with the order named, and a new line
+  `pre-signal volume trend (code): D−3→D−1 rising|falling|mixed (...); k of n sessions above
+  ADV20` (`brief.volume_trend_text`, at the shown precision); each setup's score terms are split
+  into `score terms every {KIND} candidate earns (not evidence)`, `score terms beyond the
+  scanner, this stock's own (evidence for this one)` and `score term from tonight's {INDEX}
+  regime (the same for every candidate on {INDEX} tonight; ...)` (`brief.scanner_guarantees_term`: the base always, the range10 term for a BREAKOUT,
+  relative strength STRONG under a RESTRICTED gate; the gate term is the night's regime of the
+  ticker's benchmark index, named in the line), the scanner line says passing is not evidence but
+  the margin can be, a
+  new `how far inside the scanner limits (evidence): ...` line gives that margin against the
+  `RULES` limits (`brief.scanner_headroom`), and the setup's `evidence:` line is now `values the
+  scanner and the score read:`. The Setup, Advocate and CIO prompts read these lines (the CIO:
+  guaranteed items are not evidence, the regime term is about tonight, the volume trend is stated
+  as the code words it, and a role's numbers, session order or trend word that differ from the
+  brief are corrected, while a level reading the numbers support is no difference). Prompt
+  and brief text only: no stdout field, code, prefix or rc, `rules_hash` `0dca08ac3a8a`, the
+  `brief_digest` and the golden fixtures unchanged.
+  Since `swing-0.5.7` swing's Claude calls go to the Anthropic API direct, with the same block as
+  `main.py` (provider `anthropic`, `swing/config.py` `_PROVIDER`; the two judge roles
+  `swing_portfolio_manager` and `swing_position_reviewer` carry it in `role_models`). The process
+  environment must hold `ANTHROPIC_API_KEY`; no GCP project, ADC or `[vertex]` extra is
+  involved, and `vertex_project` / `vertex_location` stay `None` config keys. Models, efforts,
+  adaptive thinking, `max_tokens` 32000, Korean and the structured-call path are unchanged. The
+  operator smoke is `scripts/smoke_swing_anthropic.py`. No stdout field, code, prefix or rc,
+  `rules_hash` `0dca08ac3a8a` and golden fixtures changed.
+  The runner moves yfinance's sqlite caches to
+  `<swing_cache>/yfinance` (`configure_yfinance_cache`, §2.8 step 5) before any yfinance use;
+  `tests/swing/conftest.py` restores the location after each swing test. Tests never call a
+  model: in-process tests script it with `tests/swing/_fake_llm.py` (it patches
+  `tradingagents.graph.trading_graph.create_llm_client`), and subprocess scenarios pass
+  `swing_llm` in `swing_spec.json`, which runs `swing_main`'s steps in library mode with the
+  alpha-pulse fake LLM (`tests/swing_contract/_bootstrap_swing.py`). Their data comes from a
+  library-level fake data layer (`tests/swing_contract/_fake_swing_data.py`; fixtures
+  regenerated by `python -m tests.swing_contract.fixtures.gen_swing_fixtures --write`).
 
 ## Conventions to preserve
 

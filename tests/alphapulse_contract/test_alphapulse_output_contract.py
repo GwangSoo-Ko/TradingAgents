@@ -507,6 +507,33 @@ def test_report_directory_holds_every_section_file(ap_run, name):
         assert res.report_file(rel).strip(), f"{rel} is empty"
 
 
+@pytest.mark.parametrize("name", [S1, S4])
+def test_report_directory_holds_the_per_role_llm_usage(ap_run, name):
+    """Breaks if: main.py stops writing ``llm_usage.json`` beside the report that the last
+    'Report saved:' line points at, or the recorder no longer rides the graph's run config (the
+    file then has no per-node rows, or its requests are zero). Each graph node that called a
+    model is one role row; the scripted model reports no token usage, so the counts are the
+    requests."""
+    res = ap_run(name).assert_ok()
+    path = res.report_dir / "llm_usage.json"
+    assert path.is_file(), res.report_files
+    usage = json.loads(path.read_text(encoding="utf-8"))
+    ticker = STRUCTURED_RUNS[name][1]
+    assert usage["schema"] == "llm_usage/1"
+    assert (usage["ticker"], usage["trade_date"]) == (ticker, TRADE_DATE)
+    assert usage["total"]["requests"] >= 1
+    assert {"Market Analyst", "Portfolio Manager"} <= set(usage["roles"]), sorted(usage["roles"])
+    # A call outside any graph node is the settlement reflection of the ticker's pending memory
+    # entry, which runs before the graph does: only S1 seeds one, so only S1 has that row, with
+    # that one request.
+    unattributed = usage["roles"].get("(unattributed)")
+    if name == S1:
+        assert unattributed is not None and unattributed["requests"] == 1, usage["roles"]
+    else:
+        assert unattributed is None, usage["roles"]
+    assert usage["total"]["requests"] == sum(r["requests"] for r in usage["roles"].values())
+
+
 @pytest.mark.parametrize("name", list(STRUCTURED_RUNS))
 def test_complete_report_title_names_the_company_and_the_ticker(ap_run, name):
     """Breaks if: the report title loses the company name — upstream's writer titles the

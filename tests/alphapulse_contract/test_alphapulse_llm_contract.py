@@ -404,8 +404,9 @@ def test_real_sdk_structured_call_lets_the_model_choose_the_tool(ap_run, anthrop
 
 def test_the_replay_transport_rejects_a_forced_tool_call_like_the_api(tmp_path):
     """재생의 400 이 실제로 작동한다(그래서 위의 구조화 확인이 우연히 통과할 수 없다): 진짜
-    SDK 자신의 강제 호출 — thinking 없는 ChatAnthropic.with_structured_output — 을 운영
-    모델에 보내면 400 을 받고 오류로 드러난다."""
+    SDK 자신의 강제 호출 — ChatAnthropic.bind_tools(..., tool_choice=<이름>) — 을 운영
+    모델에 보내면 400 을 받고 오류로 드러난다. (with_structured_output 은 쓰지 않는다: 새
+    langchain-anthropic 은 이 모델에서 스스로 tool_choice 를 빼서 설치 버전마다 달라진다.)"""
     import subprocess
 
     probe = (
@@ -422,7 +423,7 @@ def test_the_replay_transport_rejects_a_forced_tool_call_like_the_api(tmp_path):
         "    ok: bool\n"
         "llm = ChatAnthropic(model='claude-opus-5-5', max_tokens=1024, api_key='k')\n"
         "try:\n"
-        "    llm.with_structured_output(ContractProbe).invoke('ping')\n"
+        "    llm.bind_tools([ContractProbe], tool_choice='ContractProbe').invoke('ping')\n"
         "    print(json.dumps({'error': None, 'reqs': reqs}))\n"
         "except Exception as exc:\n"
         "    print(json.dumps({'error': type(exc).__name__ + ': ' + str(exc), 'reqs': reqs}))\n"

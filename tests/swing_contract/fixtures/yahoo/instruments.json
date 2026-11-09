@@ -1,0 +1,7 @@
+{
+ "ACME": {
+  "currency": "USD",
+  "longName": "Acme Corp",
+  "quoteType": "EQUITY"
+ }
+}

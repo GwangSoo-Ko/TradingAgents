@@ -1,0 +1,15 @@
+{
+ "result": {
+  "posts": [
+   {
+    "contentSwReplaced": "기대감이 크다",
+    "isCleanbotPassed": true,
+    "notRecommendCount": 1,
+    "recommendCount": 3,
+    "replyDepth": 0,
+    "title": "신규 라인 기대",
+    "writtenAt": "2026-09-17T18:00:00"
+   }
+  ]
+ }
+}

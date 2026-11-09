@@ -153,12 +153,16 @@ def scrub_account_numbers(text: str, position_context: str) -> str:
 class TradingAgentsGraph:
     """Main class that orchestrates the trading agents framework."""
 
+    # Class-level default so a graph built without __init__ (tests) still has the attribute.
+    run_callbacks: tuple | list = ()
+
     def __init__(
         self,
         selected_analysts=("market", "social", "news", "fundamentals"),
         debug=False,
         config: dict[str, Any] = None,
         callbacks: list | None = None,
+        run_callbacks: list | None = None,
     ):
         """Initialize the trading agents graph and components.
 
@@ -167,10 +171,14 @@ class TradingAgentsGraph:
             debug: Whether to run in debug mode
             config: Configuration dictionary. If None, uses default config
             callbacks: Optional list of callback handlers (e.g., for tracking LLM/tool stats)
+            run_callbacks: Optional handlers given to the graph run config only, never
+                to the client constructors: they see one run's calls with their
+                LangGraph node metadata (the usage recorder).
         """
         self.debug = debug
         self.config = config or DEFAULT_CONFIG
         self.callbacks = callbacks or []
+        self.run_callbacks = run_callbacks or []
 
         set_config(self.config)
 
@@ -493,7 +501,12 @@ class TradingAgentsGraph:
         this to settle it now.
         """
         with run_config(self.config):
-            settlement.settle_pending(company_name, self.memory_log, self.reflector, self.config)
+            # Reflection requests happen before the graph runs, so the run-level handlers
+            # (llm_usage) are handed to them here; with none, the call is exactly as before.
+            callbacks = list(getattr(self, "run_callbacks", None) or [])
+            extra = {"callbacks": callbacks} if callbacks else {}
+            settlement.settle_pending(
+                company_name, self.memory_log, self.reflector, self.config, **extra)
 
     def record_decision(self, company_name, trade_date, final_state):
         """Log a finished run's decision for reflection on the next same-ticker run.
@@ -518,7 +531,7 @@ class TradingAgentsGraph:
                    checkpoint_thread_id: str | None = None, portfolio=None):
         """Execute the graph and write the resulting state to disk and memory log."""
         init_agent_state = self.create_run_state(company_name, trade_date, asset_type, portfolio)
-        args = self.propagator.get_graph_args()
+        args = self.propagator.get_graph_args(callbacks=self.run_callbacks or None)
 
         # Inject the checkpoint thread_id (from checkpoint_scope) so the same
         # ticker+date+graph-shape resumes; a different one starts fresh (#1089).

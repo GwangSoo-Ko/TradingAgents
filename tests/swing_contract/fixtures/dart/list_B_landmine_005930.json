@@ -1,0 +1,21 @@
+{
+ "list": [
+  {
+   "corp_cls": "Y",
+   "corp_code": "00999901",
+   "corp_name": "삼성전자",
+   "flr_nm": "삼성전자",
+   "rcept_dt": "20260921",
+   "rcept_no": "20260921800000",
+   "report_nm": "유상증자결정",
+   "rm": "",
+   "stock_code": "005930"
+  }
+ ],
+ "message": "정상",
+ "page_count": 100,
+ "page_no": 1,
+ "status": "000",
+ "total_count": 1,
+ "total_page": 1
+}

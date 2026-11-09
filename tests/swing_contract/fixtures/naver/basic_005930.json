@@ -1,0 +1,18 @@
+{
+ "closePrice": "71,200",
+ "itemCode": "005930",
+ "localTradedAt": "2026-09-17T20:00:00+09:00",
+ "marketSessionType": "afterMarket",
+ "overMarketPriceInfo": {
+  "overPrice": "71,400",
+  "tradingSessionType": "AFTER_MARKET"
+ },
+ "stockEndType": "stock",
+ "stockName": "삼성전자",
+ "tradableStatus": "tradable",
+ "tradeStopType": {
+  "code": "1",
+  "name": "TRADING",
+  "text": "운영.Trading"
+ }
+}

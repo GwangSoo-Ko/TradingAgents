@@ -38,6 +38,7 @@ class Reflector:
         alpha_return: float,
         benchmark_name: str = "SPY",
         holding_days: int = 5,
+        callbacks: list | None = None,
     ) -> str:
         """Single reflection call on the final trade decision with outcome context.
 
@@ -46,6 +47,9 @@ class Reflector:
         ``benchmark_name`` is the label used for the alpha line (e.g. ``"SPY"``
         for US tickers, ``"^N225"`` for ``.T`` listings); defaults to SPY for
         callers that haven't been updated to thread the benchmark through.
+        ``callbacks`` (default ``None``) are handed to this one request's run config, so a
+        run-level recorder sees a call made outside the graph; without them the call is
+        unchanged.
         """
         messages = [
             ("system", self._system_prompt(holding_days)),
@@ -58,4 +62,6 @@ class Reflector:
                 ),
             ),
         ]
+        if callbacks:
+            return self.quick_thinking_llm.invoke(messages, config={"callbacks": callbacks}).content
         return self.quick_thinking_llm.invoke(messages).content
