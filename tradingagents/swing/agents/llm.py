@@ -47,6 +47,7 @@ from langchain_core.messages import HumanMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import BaseModel, ValidationError
 
+from tradingagents.llm_clients.base_client import normalize_content
 from tradingagents.llm_clients.claude_structured import (
     ANSWER_THROUGH_TOOL,
     auto_tool_structured_output,
@@ -284,7 +285,7 @@ def reask_once(
     bound = SingleCallTools(llm).bind_tools([schema], tool_choice="auto")
     request = [*messages, HumanMessage(ANSWER_THROUGH_TOOL.format(name=_tool_name(schema))),
                HumanMessage(correction)]
-    return bound.invoke(request, config=config)
+    return normalize_content(bound.invoke(request, config=config))
 
 
 def _miss_detail(facts: Mapping[str, Any], error: ValidationError | None) -> dict:

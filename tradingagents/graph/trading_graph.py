@@ -16,6 +16,7 @@ from tradingagents.dataflows.symbols import safe_ticker_component
 from tradingagents.decision_log import TradingMemoryLog
 from tradingagents.default_config import DEFAULT_CONFIG, news_region_for_ticker
 from tradingagents.llm_clients import build_llm_kwargs, create_llm_client
+from tradingagents.llm_clients.base_client import normalize_content
 from tradingagents.reporting import write_report_tree
 
 from . import settlement
@@ -340,12 +341,22 @@ class TradingAgentsGraph:
         Keyed into the checkpoint thread ID so a resume under a different analyst
         selection, debate/risk depth, or asset mode starts fresh instead of
         silently continuing the previous graph (#1089).
+
+        The language and the providers are in it too: a resume replays the tool loop
+        it stopped in, the language is part of the system prompt (Claude rejects
+        thinking blocks sent back under a changed one), and one provider's blocks
+        are not another's.
         """
         return "|".join([
             "analysts=" + ",".join(self.selected_analysts),
             f"debate={self.config['max_debate_rounds']}",
             f"risk={self.config['max_risk_discuss_rounds']}",
             f"asset={asset_type}",
+            f"language={self.config.get('output_language')}",
+            f"provider={self.config.get('llm_provider')}",
+            "roles=" + ",".join(
+                f"{role}:{spec.get('provider')}"
+                for role, spec in sorted((self.config.get("role_models") or {}).items())),
             # None, an empty book and a changed book are three different runs.
             f"portfolio={portfolio.fingerprint() if portfolio is not None else 'none'}",
         ])
@@ -551,7 +562,9 @@ class TradingAgentsGraph:
                     # when it changes (#1027); the trace/state merge is unchanged.
                     signature = (type(msg).__name__, getattr(msg, "content", None))
                     if signature != last_printed:
-                        msg.pretty_print()
+                        # A Claude tool turn keeps its blocks (thinking included) in
+                        # state; print its text as before.
+                        normalize_content(msg.model_copy()).pretty_print()
                         last_printed = signature
                     trace.append(chunk)
             # Streamed chunks are per-node deltas. Merge them so the returned

@@ -88,7 +88,8 @@ def test_swing_re_ask_replays_no_thinking_block(tmp_path, wire):
     out = auto_tool_structured_output(SingleCallTools(llm), SwingCatalystPick,
                                       include_raw=True).invoke(messages)
     assert out["parsing_error"] is not None  # ``input: {}`` does not validate
-    reask_once(llm, SwingCatalystPick, messages, "correction line")
+    raw = reask_once(llm, SwingCatalystPick, messages, "correction line")
+    assert isinstance(raw.content, str)  # 판단 응답은 도구 루프가 아니다: 예전처럼 글
     first, second = wire
     assert (second["system"], second["tools"]) == (first["system"], first["tools"])
     assert second["tool_choice"] == first["tool_choice"]

@@ -21,6 +21,11 @@ Fork additions (not yet in an upstream release).
   `VERIFIED_EFFORT_PAIRS` 는 5.6 짝 둘로 바뀌고 5.5 짝은 빠졌다. CLI 카탈로그의 `anthropic`
   은 5.6 을 맨 위에 두고, 5.5 이름은 메뉴에서 빠지지만 설정에 적으면 경고 없이 돈다. Vertex
   프리셋(`vertex_anthropic`)과 `scripts/smoke_vertex_thinking.py` 는 5.5 그대로다.
+  - **분석가의 도구 루프가 생각 블록을 돌려보낸다**(직접 `anthropic` 공급자만). 도구 호출이
+    든 응답은 받은 블록을 그대로 두어 같은 루프의 다음 요청에 순서대로 싣는다. 앞서는 전부
+    빼서 모델이 그 추론을 잃었다(5.5 도 같았다). **입력 토큰이 그만큼 는다.** 다른 역할의
+    요청에는 실리지 않는다. 체크포인트 서명에 출력 언어와 공급자가 들어가, 둘 중 하나를
+    바꾼 재실행과 이 변경 전에 남은 체크포인트는 처음부터 다시 돈다.
   - 실측: 아직 — push 전에 채운다
 - **`main.py` 의 Claude 호출이 Vertex 에서 직접 Anthropic API 로 옮겨졌다.** `main.build_config()` 의 계층 공급자와 role_models 두 심판(Research /
   Portfolio Manager)이 `anthropic` 이 되었다. **운영자는 `ANTHROPIC_API_KEY` 를 줘야 한다**

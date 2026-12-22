@@ -95,6 +95,9 @@ the parsed signal, `REVIEW` when no rating is readable.
 > 클래스가 함께 쓰는 `ClaudeStructuredOutput` mixin): the 5.5 and 5.6 models reject a forced
 > `tool_choice`, so the schema tool is offered with `tool_choice="auto"`, and a reply that
 > stopped at `max_tokens`/`refusal` is a miss (free-text fallback, no `TRADE_PLAN_JSON`).
+> 분석가의 도구 루프에서 도구 호출이 든 응답은 content 블록(thinking 포함)을 그대로 둔
+> `AIMessage` 로 상태의 `messages` 에 남고 다음 요청에 그대로 실린다(입력 토큰이 그만큼
+> 는다). 그 `messages` 를 직접 읽는 호스트는 content 가 목록일 수 있다. 보고서 필드는 글이다.
 > Shelling out to `main.py` uses
 > *that* config; to vary provider/models/language per run, either edit
 > `build_config()` or use the import path (mode B) below. After the run `main.py`

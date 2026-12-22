@@ -207,6 +207,17 @@ class TestCheckpointSignature(unittest.TestCase):
         self.assertNotEqual(base, g._run_signature("stock"))      # debate depth
         g.config = {"max_debate_rounds": 1, "max_risk_discuss_rounds": 5}
         self.assertNotEqual(base, g._run_signature("stock"))      # risk depth
+        # A resumed tool loop replays its history: the analysts' system prompt carries the
+        # output language, and Claude's thinking blocks mean nothing to another provider.
+        depth = {"max_debate_rounds": 1, "max_risk_discuss_rounds": 1}
+        g.config = {**depth, "output_language": "Korean"}
+        self.assertNotEqual(base, g._run_signature("stock"))      # language
+        g.config = {**depth, "llm_provider": "anthropic"}
+        claude = g._run_signature("stock")
+        self.assertNotEqual(base, claude)                          # provider
+        g.config = {**depth, "llm_provider": "anthropic",
+                    "role_models": {"market_analyst": {"provider": "openai", "model": "m"}}}
+        self.assertNotEqual(claude, g._run_signature("stock"))     # a role's provider
         # Stable for identical inputs.
         g.config = {"max_debate_rounds": 1, "max_risk_discuss_rounds": 1}
         self.assertEqual(base, g._run_signature("stock"))

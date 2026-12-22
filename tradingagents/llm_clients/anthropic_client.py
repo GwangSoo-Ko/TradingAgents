@@ -46,6 +46,11 @@ class NormalizedChatAnthropic(ClaudeStructuredOutput, ChatAnthropic):
     list of typed blocks. This normalizes to string for consistent
     downstream handling.
 
+    tool 호출이 든 응답만은 받은 블록을 그대로 둔다: 분석가의 tool 루프는 그 응답을 다음
+    요청에 다시 싣고, API 는 그 차례의 thinking 블록을 전부, 받은 순서 그대로 요구한다
+    (일부만 빼거나 순서를 바꾸면 400, 전부 빼면 그 추론을 잃는다). 글로 읽는 자리는
+    구조화 호출(``claude_structured``, 스윙의 다시 묻기)과 debug 출력이 각자 눌러 쓴다.
+
     구조화 출력은 공용 ``ClaudeStructuredOutput`` mixin(Vertex Claude 클라이언트와
     같은 것)을 거친다: 스키마가 유일한 tool 이고 ``tool_choice`` 는 ``"auto"`` 다.
     ChatAnthropic 자신의 ``with_structured_output`` 은 (thinking 이 없으면) tool 을
@@ -53,7 +58,8 @@ class NormalizedChatAnthropic(ClaudeStructuredOutput, ChatAnthropic):
     """
 
     def invoke(self, input, config=None, **kwargs):
-        return normalize_content(super().invoke(input, config, **kwargs))
+        reply = super().invoke(input, config, **kwargs)
+        return reply if reply.tool_calls else normalize_content(reply)
 
 
 class AnthropicClient(BaseLLMClient):

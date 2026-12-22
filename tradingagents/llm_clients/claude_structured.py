@@ -30,6 +30,8 @@ from langchain_core.prompt_values import PromptValue
 from langchain_core.runnables import Runnable, RunnableConfig, RunnableLambda
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
+from .base_client import normalize_content
+
 ANSWER_THROUGH_TOOL = (
     "Give your final answer by calling the `{name}` tool exactly once, with every "
     "required field filled in. Do not answer in plain text."
@@ -84,9 +86,14 @@ def auto_tool_structured_output(llm: Any, schema: Any, *, include_raw: bool = Fa
             return schema.model_validate(call["args"])
         return call["args"]
 
+    def _ask(messages: list, config: RunnableConfig | None) -> Any:
+        # Not a tool loop: this reply is never sent back as a tool turn, so it is read as
+        # text (the client keeps the blocks of a reply that calls a tool).
+        return normalize_content(bound.invoke(messages, config=config))
+
     def _run(value: Any, config: RunnableConfig | None = None) -> Any:
         first = [*_as_messages(value), HumanMessage(ANSWER_THROUGH_TOOL.format(name=name))]
-        raw = bound.invoke(first, config=config)
+        raw = _ask(first, config)
         miss = _cut_short(raw, name)
         call = None if miss else _call_to(raw, name)
         if call is None and miss is None:
@@ -97,7 +104,7 @@ def auto_tool_structured_output(llm: Any, schema: Any, *, include_raw: bool = Fa
                 # cannot be replayed without a result.
                 retry = ([*first, AIMessage(text), HumanMessage(CALL_THE_TOOL_NOW.format(name=name))]
                          if text.strip() else first)
-                raw = bound.invoke(retry, config=config)
+                raw = _ask(retry, config)
                 cut = _cut_short(raw, name)
                 call = None if cut else _call_to(raw, name)
                 miss = cut or f"{name}: the model did not call the tool, also when asked again"
