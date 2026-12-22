@@ -53,9 +53,9 @@ def wire(monkeypatch):
 def test_pairs_are_main_py_quick_tier_and_judge():
     pairs = _load().request_pairs()
     assert [(p["provider"], p["model"], p["kwargs"], p["structured"]) for p in pairs] == [
-        ("anthropic", "claude-sonnet-5-5",
+        ("anthropic", "claude-sonnet-5-6",
          {"effort": "high", "max_tokens": 32000, "thinking": "adaptive"}, False),
-        ("anthropic", "claude-opus-5-5",
+        ("anthropic", "claude-opus-5-6",
          {"effort": "xhigh", "max_tokens": 32000, "thinking": "adaptive"}, True),
     ]
 
@@ -68,14 +68,14 @@ def test_dry_run_prints_the_request_pairs_offline(monkeypatch, capsys, wire):
     assert wire == []  # 아무것도 보내지 않았다
     pairs = [line for line in out.splitlines() if line.startswith("[pair] ")]
     assert len(pairs) == 2, out
-    assert "claude-sonnet-5-5 effort=high max_tokens=32000 thinking=adaptive" in pairs[0]
-    assert "claude-opus-5-5 effort=xhigh max_tokens=32000 thinking=adaptive structured" in pairs[1]
+    assert "claude-sonnet-5-6 effort=high max_tokens=32000 thinking=adaptive" in pairs[0]
+    assert "claude-opus-5-6 effort=xhigh max_tokens=32000 thinking=adaptive structured" in pairs[1]
     bodies = [json.loads(line.split("body=", 1)[1]) for line in out.splitlines()
               if line.strip().startswith("body=")]
     assert bodies == [
-        {"model": "claude-sonnet-5-5", "max_tokens": 32000, "thinking": {"type": "adaptive"},
+        {"model": "claude-sonnet-5-6", "max_tokens": 32000, "thinking": {"type": "adaptive"},
          "output_config": {"effort": "high"}},
-        {"model": "claude-opus-5-5", "max_tokens": 32000, "thinking": {"type": "adaptive"},
+        {"model": "claude-opus-5-6", "max_tokens": 32000, "thinking": {"type": "adaptive"},
          "output_config": {"effort": "xhigh"}, "tool_choice": {"type": "auto"}},
     ]
     assert out.count("sdk_timeout=None") == 2  # SDK 의 비스트리밍 가드가 걸리지 않는다
@@ -99,9 +99,9 @@ def test_live_path_sends_main_py_requests_and_never_prints_the_key(monkeypatch, 
     assert {r["key"] for r in wire} == {"sk-smoke-test-not-a-key"}
     quick, judge = (r["body"] for r in wire)
     assert (quick["model"], quick["max_tokens"], quick["output_config"], quick["thinking"]) == (
-        "claude-sonnet-5-5", 32000, {"effort": "high"}, {"type": "adaptive"})
+        "claude-sonnet-5-6", 32000, {"effort": "high"}, {"type": "adaptive"})
     assert (judge["model"], judge["max_tokens"], judge["output_config"], judge["thinking"]) == (
-        "claude-opus-5-5", 32000, {"effort": "xhigh"}, {"type": "adaptive"})
+        "claude-opus-5-6", 32000, {"effort": "xhigh"}, {"type": "adaptive"})
     assert judge["tool_choice"] == {"type": "auto"} and "tool_choice" not in quick
     assert out.count("[ok]") == 2 and "all accepted" in out
 

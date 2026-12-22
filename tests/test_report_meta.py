@@ -120,10 +120,10 @@ class TestBuildReportHeader:
         judges = {"research_manager", "portfolio_manager"}
         assert len(rows) == 12
         for role in judges:
-            assert f"| {role} | `anthropic` | `claude-opus-5-5` |" in rows
+            assert f"| {role} | `anthropic` | `claude-opus-5-6` |" in rows
         for row in rows:
             if row.split(" ")[1] not in judges:
-                assert row.endswith("*(tier default)* | `anthropic` | `claude-sonnet-5-5` |")
+                assert row.endswith("*(tier default)* | `anthropic` | `claude-sonnet-5-6` |")
 
     def test_the_writer_puts_it_above_the_sections(self, tmp_path):
         from tradingagents.reporting import write_report_tree

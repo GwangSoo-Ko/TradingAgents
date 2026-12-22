@@ -111,13 +111,13 @@ MODEL_OPTIONS: ProviderModeOptions = {
     },
     "anthropic": {
         "quick": [
-            ("Claude Sonnet 5.5 - Current Sonnet: speed and capability", "claude-sonnet-5-5"),
+            ("Claude Sonnet 5.6 - Current Sonnet: speed and capability", "claude-sonnet-5-6"),
             ("Claude Sonnet 5 - Best speed and intelligence balance", "claude-sonnet-5"),
             ("Claude Haiku 4.5 - Fastest with near-frontier intelligence", "claude-haiku-4-5"),
             ("Custom model ID", "custom"),
         ],
         "deep": [
-            ("Claude Opus 5.5 - Frontier agentic and enterprise work", "claude-opus-5-5"),
+            ("Claude Opus 5.6 - Frontier agentic and enterprise work", "claude-opus-5-6"),
             ("Claude Fable 5.1 - Most capable, demanding long-horizon reasoning", "claude-fable-5-1"),
             ("Claude Sonnet 5 - Near-frontier intelligence at Sonnet cost", "claude-sonnet-5"),
             ("Custom model ID", "custom"),
@@ -239,7 +239,8 @@ LEGACY_MODELS: dict[str, list[str]] = {
             "grok-4.20-multi-agent-0309"],
     "deepseek": ["deepseek-v4-flash"],
     "qwen": ["qwen3.7-max", "qwen3.7-plus", "qwen3.6-max", "qwen3.6-plus"],
-    "anthropic": ["claude-opus-5", "claude-fable-5", "claude-opus-4-8", "claude-opus-4-7"],
+    "anthropic": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5",
+                  "claude-opus-4-8", "claude-opus-4-7"],
 }
 
 

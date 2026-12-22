@@ -67,6 +67,24 @@ def test_legacy_ids_stay_valid_without_being_offered():
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("mode, model", [("quick", "claude-sonnet-5-6"),
+                                         ("deep", "claude-opus-5-6")])
+def test_the_anthropic_picker_offers_claude_5_6_first(mode, model):
+    from tradingagents.llm_clients.model_catalog import get_model_options
+
+    assert get_model_options("anthropic", mode)[0][1] == model
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("model", ["claude-opus-5-5", "claude-sonnet-5-5"])
+def test_a_config_naming_a_5_5_model_runs_without_a_warning(model):
+    """5.5 는 메뉴에서 빠지지만 그 이름을 적은 설정은 경고 없이 돈다."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        DummyLLMClient("anthropic", model).get_llm()
+
+
+@pytest.mark.unit
 def test_an_explicit_alias_of_a_listed_model_is_known():
     """gpt-5.6 is served under its own name and as gpt-5.6-sol; naming the
     explicit one should not warn that the model is unknown."""

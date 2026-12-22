@@ -14,7 +14,7 @@ main.py 의 ``anthropic`` 공급자). 이 모듈은 그다음 질문에 답한�
 ``with_structured_output``(탐침 스키마)으로 구조화 호출 하나. 바꾸는 것은 HTTP 전송층
 (``httpx`` / ``httpx2`` 의 ``HTTPTransport.handle_request``, 설치된 SDK 가 쓰는 쪽)뿐이고,
 미리 만든 Messages 응답을 돌려준다 — 요청에 tool 이 있으면 묶인 tool 의 ``tool_use``,
-없으면 텍스트. 그리고 진짜 API 가 Claude Opus 5.5 / Sonnet 5.5 에 하듯,
+없으면 텍스트. 그리고 진짜 API 가 Claude Opus 5.6 / Sonnet 5.6 에 하듯,
 ``rejects_forced`` 모델에 tool 을 강제하는 요청(``tool_choice`` ``{"type": "tool"}`` /
 ``"any"``)에는 400 으로 답한다. 생성자 인자와 요청 본문 사이는 모두 진짜 fork +
 langchain-anthropic + anthropic 코드다. 소켓은 거절하고(경우마다 기록), ``time.sleep`` 은

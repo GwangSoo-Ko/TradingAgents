@@ -2,8 +2,8 @@
 
 alpha-pulse 는 ``main.py`` 를 고치지 않고 돌리므로, 운영의 모델 쪽은 정확히
 ``main.build_config()`` 가 fork 에게 만들게 하는 것이고 운영은 그것을 못 박는다: 두 심판
-(Research Manager, Portfolio Manager)은 ``claude-opus-5-5`` effort ``xhigh``, 나머지
-역할과 정산 reflection 은 ``claude-sonnet-5-5`` effort ``high``, 모두 ``max_tokens`` 32000
+(Research Manager, Portfolio Manager)은 ``claude-opus-5-6`` effort ``xhigh``, 나머지
+역할과 정산 reflection 은 ``claude-sonnet-5-6`` effort ``high``, 모두 ``max_tokens`` 32000
 과 adaptive thinking. 직접 Anthropic API(공급자 ``anthropic``, 운영자의
 ANTHROPIC_API_KEY; 하네스는 자리표시자)이고 GCP 프로젝트·ADC·Vertex SDK 는 끼지 않는다.
 한국어 출력, KR 벤더(뉴스 ``naver,yfinance``, 펀더멘털 ``wisereport,yfinance``, 네이버
@@ -80,8 +80,8 @@ def _direct_kwargs(model: str, effort: str) -> dict[str, Any]:
     }
 
 
-JUDGE_SDK_KWARGS = _direct_kwargs("claude-opus-5-5", "xhigh")
-WORKER_SDK_KWARGS = _direct_kwargs("claude-sonnet-5-5", "high")
+JUDGE_SDK_KWARGS = _direct_kwargs("claude-opus-5-6", "xhigh")
+WORKER_SDK_KWARGS = _direct_kwargs("claude-sonnet-5-6", "high")
 
 # Anthropic Messages API: 모델은 본문에, 키는 x-api-key 헤더에 실린다.
 MESSAGES_URL = "https://api.anthropic.com/v1/messages"
@@ -157,7 +157,7 @@ def _expected_kwargs(role: str) -> dict[str, Any]:
 
 
 def _expected_model_effort(role: str) -> tuple[str, str]:
-    return ("claude-opus-5-5", "xhigh") if role in JUDGE_ROLES else ("claude-sonnet-5-5", "high")
+    return ("claude-opus-5-6", "xhigh") if role in JUDGE_ROLES else ("claude-sonnet-5-6", "high")
 
 
 def _config_at_first_data_tool(res: RunResult) -> dict[str, Any]:
@@ -382,7 +382,7 @@ def test_real_sdk_structured_call_lets_the_model_choose_the_tool(ap_run, anthrop
     보내지 않는다 — ``NormalizedChatAnthropic`` 에서 공용 ``ClaudeStructuredOutput`` mixin 이
     빠짐(그러면 ChatAnthropic 자신의 메서드가 thinking 이 켜져 있으면 tool_choice 없이, 다시
     묻지도 않고 보내고, thinking 이 없으면 tool 을 강제한다), 또는 어디서든 강제 선택.
-    Claude Opus 5.5 / Sonnet 5.5 에서 강제 호출은 API 의 400 이다(재생 전송층도 같게 답함).
+    Claude Opus 5.6 / Sonnet 5.6 에서 강제 호출은 API 의 400 이다(재생 전송층도 같게 답함).
     fork 는 rc 0 으로 자유 텍스트에 떨어지고 stdout 에서 TRADE_PLAN_JSON 이 사라진다.
     구조화 요청도 역할의 운영 설정을 그대로 싣는다."""
     res = ap_run(_s1_sdk()).assert_ok()
@@ -421,7 +421,7 @@ def test_the_replay_transport_rejects_a_forced_tool_call_like_the_api(tmp_path):
         "from pydantic import BaseModel\n"
         "class ContractProbe(BaseModel):\n"
         "    ok: bool\n"
-        "llm = ChatAnthropic(model='claude-opus-5-5', max_tokens=1024, api_key='k')\n"
+        "llm = ChatAnthropic(model='claude-opus-5-6', max_tokens=1024, api_key='k')\n"
         "try:\n"
         "    llm.bind_tools([ContractProbe], tool_choice='ContractProbe').invoke('ping')\n"
         "    print(json.dumps({'error': None, 'reqs': reqs}))\n"
@@ -463,8 +463,8 @@ def test_no_request_of_a_nightly_run_forces_a_tool_call(ap_run):
     """깨지는 경우: 구조화 호출이 강제 ``tool_choice``(``{"type": "tool"}``, ``"any"``, tool
     이름)로 돌아간다 — thinking 없는 ``ChatAnthropic.with_structured_output`` 이 보내는 것 —
     또는 fork 의 auto-tool 경로를 떠난다(thinking 이 켜진 ChatAnthropic 자신의 메서드는
-    tool_choice 없이 보내고 다시 묻지 않는다: 공용 mixin 을 잃은 것). Claude Opus 5.5 /
-    Sonnet 5.5 는 강제 호출에 400 으로 답하고(하네스도 그 모델에 같게 답함), fork 는 자유
+    tool_choice 없이 보내고 다시 묻지 않는다: 공용 mixin 을 잃은 것). Claude Opus 5.6 /
+    Sonnet 5.6 은 강제 호출에 400 으로 답하고(하네스도 그 모델에 같게 답함), fork 는 자유
     텍스트로 떨어지며 실행은 그래도 0 으로 끝난다: Research Manager, Trader, Portfolio
     Manager 가 타입 있는 출력을 잃고 stdout 에서 TRADE_PLAN_JSON 이 사라진다."""
     res = ap_run(_s1_sdk()).assert_ok()

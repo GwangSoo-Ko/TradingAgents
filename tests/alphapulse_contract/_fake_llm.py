@@ -26,7 +26,7 @@ Replies come from the scenario's ``roles`` scripts:
   free-text fallback runs. A request whose only tool is a Pydantic schema is
   scripted from ``structured``: a raw dict (the tool args), ``"fail"`` (the model
   answers in prose, no tool call) or ``"raise"`` (a provider error).
-* like the real Claude Opus 5.5 / Sonnet 5.5, a request that forces a tool call
+* like the real Claude Opus / Sonnet 5.5 and 5.6, a request that forces a tool call
   (``tool_choice`` ``{"type": "tool"}`` / ``"any"`` / a tool name) on one of those
   models is answered with the API's 400 — so a path that forces one breaks the run
   here before it breaks production.
@@ -64,7 +64,8 @@ _MAX_TOOL_ROUNDS = 8
 
 # Models whose API answers a forced tool call with a 400 (live on Vertex, 2026-10-01).
 REJECTS_FORCED_TOOL_CHOICE = frozenset(
-    {"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-mythos-5-1"})
+    {"claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5",
+     "claude-fable-5-1", "claude-mythos-5-1"})
 FORCED_TOOL_CHOICE_ERROR = 'tool_choice: type "tool" and "any" are not supported for this model.'
 
 

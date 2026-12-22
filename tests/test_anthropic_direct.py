@@ -31,7 +31,7 @@ def _http_lib():
     return pytest.importorskip("httpx2" if anthropic.__version__.startswith("1.") else "httpx")
 
 
-def _message(content, stop_reason="end_turn", model="claude-opus-5-5"):
+def _message(content, stop_reason="end_turn", model="claude-opus-5-6"):
     return {"id": "msg_direct_test", "type": "message", "role": "assistant", "model": model,
             "content": content, "stop_reason": stop_reason, "stop_sequence": None,
             "usage": {"input_tokens": 1, "output_tokens": 1}}
@@ -71,7 +71,7 @@ def wire(monkeypatch):
     return Wire
 
 
-def _direct_llm(model="claude-opus-5-5", **kwargs):
+def _direct_llm(model="claude-opus-5-6", **kwargs):
     from tradingagents.llm_clients.anthropic_client import AnthropicClient
 
     return AnthropicClient(model, **kwargs).get_llm()
@@ -83,7 +83,7 @@ def _direct_llm(model="claude-opus-5-5", **kwargs):
 @pytest.mark.unit
 class TestDirectClaudeStructuredOutput:
     def test_structured_call_lets_the_model_choose_the_tool(self, wire):
-        """Opus 5.5 / Sonnet 5.5 는 강제 tool_choice({"type": "tool"} / "any")를 400 으로
+        """Opus 5.6 / Sonnet 5.6 은 강제 tool_choice({"type": "tool"} / "any")를 400 으로
         돌려준다. 직접 경로도 Vertex 와 같이 스키마를 유일한 tool 로 두고 auto 로 보낸다."""
         wire.replies.append(TOOL_REPLY)
         llm = _direct_llm(effort="xhigh")
@@ -146,8 +146,8 @@ def _production_kwargs(effort: str) -> dict:
 
 @pytest.mark.unit
 class TestDirectClaudeRequestShape:
-    @pytest.mark.parametrize("model,effort", [("claude-opus-5-5", "xhigh"),
-                                              ("claude-sonnet-5-5", "high")])
+    @pytest.mark.parametrize("model,effort", [("claude-opus-5-6", "xhigh"),
+                                              ("claude-sonnet-5-6", "high")])
     def test_production_settings_reach_the_request_body(self, wire, model, effort):
         """effort 는 ChatAnthropic 의 ``effort`` 필드(= reasoning_effort 의 alias)로 넘기고,
         SDK 요청에서 ``output_config.effort`` 가 된다(최상위 effort 는 API 필드가 아니다).
@@ -166,7 +166,7 @@ class TestDirectClaudeRequestShape:
 
     def test_structured_call_carries_the_same_settings(self, wire):
         wire.replies.append(TOOL_REPLY)
-        llm = _direct_llm("claude-opus-5-5", **_production_kwargs("xhigh"))
+        llm = _direct_llm("claude-opus-5-6", **_production_kwargs("xhigh"))
         llm.with_structured_output(ResearchPlan).invoke("Weigh the debate.")
         body = wire.requests[0]["body"]
         assert body["tool_choice"] == {"type": "auto"}
@@ -180,7 +180,7 @@ class TestDirectClaudeRequestShape:
          {"type": "adaptive", "display": "summarized"}),
     ])
     def test_thinking_shorthand_and_dict_like_vertex(self, wire, thinking, expected):
-        # disabled 는 Opus 5.5 가 거절하므로 Sonnet 5 로 확인한다 (모양만 본다)
+        # disabled 는 Opus 5.6 이 거절하므로 Sonnet 5 로 확인한다 (모양만 본다)
         _direct_llm("claude-sonnet-5", thinking=thinking, max_tokens=1024).invoke("x")
         assert wire.requests[0]["body"]["thinking"] == expected
 
@@ -190,7 +190,7 @@ class TestDirectClaudeRequestShape:
         assert "output_config" not in body and "effort" not in body
 
     def test_unset_knobs_leave_the_request_untouched(self, wire):
-        _direct_llm("claude-opus-5-5").invoke("x")
+        _direct_llm("claude-opus-5-6").invoke("x")
         body = wire.requests[0]["body"]
         assert not {"thinking", "output_config", "effort"} & set(body), sorted(body)
 
@@ -213,12 +213,12 @@ class TestNonStreamingGuard:
 
         client = anthropic.Anthropic(api_key="placeholder")
         with pytest.raises(ValueError, match=self.GUARD):
-            client.messages.create(model="claude-opus-5-5", max_tokens=32000,
+            client.messages.create(model="claude-opus-5-6", max_tokens=32000,
                                    messages=[{"role": "user", "content": "x"}])
         assert wire.requests == []
 
-    @pytest.mark.parametrize("model,effort", [("claude-opus-5-5", "xhigh"),
-                                              ("claude-sonnet-5-5", "high")])
+    @pytest.mark.parametrize("model,effort", [("claude-opus-5-6", "xhigh"),
+                                              ("claude-sonnet-5-6", "high")])
     def test_production_32000_non_streaming_request_is_sent(self, wire, model, effort):
         llm = _direct_llm(model, **_production_kwargs(effort))
         assert llm.streaming is False
@@ -230,7 +230,7 @@ class TestNonStreamingGuard:
 
     def test_structured_judge_call_is_sent_too(self, wire):
         wire.replies.append(TOOL_REPLY)
-        llm = _direct_llm("claude-opus-5-5", **_production_kwargs("xhigh"))
+        llm = _direct_llm("claude-opus-5-6", **_production_kwargs("xhigh"))
         plan = llm.with_structured_output(ResearchPlan).invoke("Weigh the debate.")
         assert plan.recommendation is PortfolioRating.OVERWEIGHT
         assert len(wire.requests) == 1
@@ -240,7 +240,7 @@ class TestNonStreamingGuard:
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("model", ["claude-opus-5-5", "claude-sonnet-5-5"])
+@pytest.mark.parametrize("model", ["claude-opus-5-6", "claude-sonnet-5-6"])
 def test_main_py_models_are_known_to_the_anthropic_catalog(model):
     """main.py 는 두 모델을 anthropic 공급자로 만든다. 카탈로그에 없으면 클라이언트를
     만들 때마다 stderr 에 'not in the known model list' 경고가 나온다."""
