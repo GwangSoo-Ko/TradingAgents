@@ -12,6 +12,16 @@ Fork additions (not yet in an upstream release).
 
 ### Changed — 업그레이드 때 조치 필요
 
+- **`main.py` 와 swing 의 Claude 가 Opus 5.6 / Sonnet 5.6 이 되었다.** 심판(`main.py` 의
+  Research / Portfolio Manager, swing 의 `swing_portfolio_manager`·`swing_position_reviewer`)은
+  `claude-opus-5-6` effort `xhigh`, 나머지는 `claude-sonnet-5-6` `high` 다. effort·adaptive
+  thinking·`max_tokens` 32000 은 그대로이고, `CODE_VERSION`·`rules_hash`·표준 출력 필드·코드·
+  접두·rc 도 바뀌지 않았다. **Claude Opus 5.6 은 30일 데이터 보관이 필요하다**(무보관(ZDR)은
+  자격이 있는 조직만; 맞지 않으면 API 가 요청을 거절한다). swing 의
+  `VERIFIED_EFFORT_PAIRS` 는 5.6 짝 둘로 바뀌고 5.5 짝은 빠졌다. CLI 카탈로그의 `anthropic`
+  은 5.6 을 맨 위에 두고, 5.5 이름은 메뉴에서 빠지지만 설정에 적으면 경고 없이 돈다. Vertex
+  프리셋(`vertex_anthropic`)과 `scripts/smoke_vertex_thinking.py` 는 5.5 그대로다.
+  - 실측: 아직 — push 전에 채운다
 - **`main.py` 의 Claude 호출이 Vertex 에서 직접 Anthropic API 로 옮겨졌다.** `main.build_config()` 의 계층 공급자와 role_models 두 심판(Research /
   Portfolio Manager)이 `anthropic` 이 되었다. **운영자는 `ANTHROPIC_API_KEY` 를 줘야 한다**
   (환경 변수 또는 `.env`). `GOOGLE_CLOUD_PROJECT`·ADC·`[vertex]` extra 는 main.py 에 더는

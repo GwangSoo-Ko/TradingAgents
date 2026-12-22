@@ -86,13 +86,13 @@ the parsed signal, `REVIEW` when no rating is readable.
 
 > ⚠️ `main.py` carries a **hard-coded run config** (`build_config()` — currently a
 > tiered Claude setup on the **직접 Anthropic API** (공급자 `anthropic`; `ANTHROPIC_API_KEY`
-> 하나만 필요하고 GCP 는 필요 없다 — §4 참고): Opus 5.5 (`claude-opus-5-5`) at effort xhigh for the Research
-> and Portfolio Managers via `role_models`, Sonnet 5.5 (`claude-sonnet-5-5`) at effort high
+> 하나만 필요하고 GCP 는 필요 없다 — §4 참고): Opus 5.6 (`claude-opus-5-6`) at effort xhigh for the Research
+> and Portfolio Managers via `role_models`, Sonnet 5.6 (`claude-sonnet-5-6`) at effort high
 > for every other role, `max_tokens` 32000 (thinking counts toward it), adaptive thinking,
 > Korean output, KR vendor chains, all four analysts, `portfolio_notice_when_absent:
 > False`). Their structured calls (Research Manager, Trader, Portfolio Manager, sentiment)
 > go through `llm_clients/claude_structured.py` (`NormalizedChatAnthropic` 과 Vertex Claude
-> 클래스가 함께 쓰는 `ClaudeStructuredOutput` mixin): the 5.5 models reject a forced
+> 클래스가 함께 쓰는 `ClaudeStructuredOutput` mixin): the 5.5 and 5.6 models reject a forced
 > `tool_choice`, so the schema tool is offered with `tool_choice="auto"`, and a reply that
 > stopped at `max_tokens`/`refusal` is a miss (free-text fallback, no `TRADE_PLAN_JSON`).
 > Shelling out to `main.py` uses
@@ -146,7 +146,7 @@ return code and the three stdout lines are the same whether or not it is written
 
 ```json
 {"schema": "llm_usage/1", "ticker": "MU", "trade_date": "2026-01-15",
- "roles": {"Portfolio Manager": {"model": "claude-opus-5-5", "requests": 1,
+ "roles": {"Portfolio Manager": {"model": "claude-opus-5-6", "requests": 1,
            "input_tokens": 9120, "output_tokens": 3410,
            "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}},
  "total": {"requests": 1, "input_tokens": 9120, "output_tokens": 3410,
@@ -814,7 +814,7 @@ passed: it approves or rejects that one bracket in a memo and sets the tier. Set
 Critic advice never ends a run; only the Pre-Gate, the Risk Gate, a gating miss or the request
 cap does. The models never write a number: the Plan Validator
 copies every price and size from code. All roles run on Claude through the Anthropic API direct
-with `ANTHROPIC_API_KEY` (Sonnet 5.5 at effort `high`, the Portfolio Manager on Opus 5.5 at
+with `ANTHROPIC_API_KEY` (Sonnet 5.6 at effort `high`, the Portfolio Manager on Opus 5.6 at
 `xhigh`). A run makes at most 16 model requests (the longest path needs 15) within the 1200 s
 run alarm. More candidates reach the CIO than before `swing-0.5.2` (a Trader `NO_TRADE` or a
 Critic `reject` no longer ends the run), so a night makes more model requests and takes
@@ -1621,8 +1621,8 @@ entry's from `TradingAgentsGraph._provider_kwargs_for(spec)`. 두 경로 모두
 
 **Swing pipeline (§1c).** `swing_main.py` does not use the overlay: it builds its run config
 with `tradingagents/swing/config.py:build_swing_config(environ, flags)` from the caller's
-environment snapshot — a deep copy of `DEFAULT_CONFIG`, `main.py`'s LLM block (Opus 5.5 /
-xhigh for `swing_portfolio_manager` and `swing_position_reviewer`, Sonnet 5.5 / high
+environment snapshot — a deep copy of `DEFAULT_CONFIG`, `main.py`'s LLM block (Opus 5.6 /
+xhigh for `swing_portfolio_manager` and `swing_position_reviewer`, Sonnet 5.6 / high
 otherwise), the long-term channels neutralized (`position_context_from_env`,
 `memory_log_path`, `checkpoint_enabled`, `benchmark_ticker`, the Alpha Vantage cross-check)
 and `results_dir` / `data_cache_dir` pointed at the swing root and cache. The one
