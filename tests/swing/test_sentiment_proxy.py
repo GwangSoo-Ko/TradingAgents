@@ -69,10 +69,10 @@ def test_a_parse_failure_still_falls_back_as_before(monkeypatch):
 def test_the_proxy_forwards_every_other_attribute(monkeypatch):
     book = install_fake_llm(monkeypatch, {C.ROLE_SENTIMENT: {"text": "hello there"}})
     proxy = OneAnswerModel(book.llm(role=C.ROLE_SENTIMENT))
-    assert proxy.model_name == "claude-sonnet-5-5"
+    assert proxy.model_name == "claude-sonnet-5-6"
     assert proxy.invoke("hi").content == "hello there"
     # a copy is built without __init__: the guard answers its dunder probes (no recursion)
-    assert copy.copy(proxy).model_name == "claude-sonnet-5-5"
+    assert copy.copy(proxy).model_name == "claude-sonnet-5-6"
     assert not hasattr(OneAnswerModel.__new__(OneAnswerModel), "model_name")
 
 

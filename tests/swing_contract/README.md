@@ -171,7 +171,7 @@ P2 extends the harness for runs that call the (fake) model. Its keys go to
 
 | Scenario | Pins |
 |---|---|
-| KR ENTER (`LIVE=entry`, fixed clock) | `ENTER`, `decided_by PM`, `plan_id` = `KR_ENTER_PLAN_ID`, the B1 bracket and `market_ref` literals, the eight roles each called, Sonnet 5.5/high and Opus 5.5/xhigh constructions (32000, adaptive), network clean, HOME and the roots untouched |
+| KR ENTER (`LIVE=entry`, fixed clock) | `ENTER`, `decided_by PM`, `plan_id` = `KR_ENTER_PLAN_ID`, the B1 bracket and `market_ref` literals, the eight roles each called, Sonnet 5.6/high and Opus 5.6/xhigh constructions (32000, adaptive), network clean, HOME and the roots untouched |
 | KR `LIVE=off` shadow | `NO_TRADE` `[ENTRY_DISABLED]`, `plan_id` = `KR_SHADOW_PLAN_ID`, the shadow minus `pm_decision` equals the ENTER bracket |
 | US `LIVE=entry` | `[MARKET_SHADOW_ONLY, TOO_LATE]` (the fixed 2026-09-17 23:00 KST clock is New York daylight time; in winter a 23:00 KST US run has no `TOO_LATE`, pinned in `tests/swing/test_validator.py`), `plan_id` = `US_SHADOW_PLAN_ID`, `shadow.pm_decision "ENTER"`, StockTwits and Reddit routed |
 | PM miss | `REVIEW` `[PM_MISS]`, `plan_id` = `KR_PM_MISS_PLAN_ID`, no executable field, no claim, `SWING_STATS.llm.misses` `NO_TOOL_CALL` |
@@ -201,8 +201,8 @@ python scripts/smoke_swing_anthropic.py --dry-run   # the planned pairs, offline
 ANTHROPIC_API_KEY=... python scripts/smoke_swing_anthropic.py             # two live calls
 ```
 
-Expected: two `[ok]` lines, `swing_trader` on `claude-sonnet-5-5` effort `high` and
-`swing_portfolio_manager` on `claude-opus-5-5` effort `xhigh`, both `thinking=adaptive
+Expected: two `[ok]` lines, `swing_trader` on `claude-sonnet-5-6` effort `high` and
+`swing_portfolio_manager` on `claude-opus-5-6` effort `xhigh`, both `thinking=adaptive
 max_tokens=32000`, each answered through the tool in at most two requests; exit code 0 (1 = a
 call missed: read its `miss=` and error line; 2 = no `ANTHROPIC_API_KEY`; 3 = `langchain_anthropic`
 is missing).

@@ -44,8 +44,8 @@ def _validated(env: dict[str, str], flags: C.RunFlags = STANDARD) -> dict:
 def test_llm_block_literals(tmp_path):
     cfg = build_swing_config(_env(tmp_path), STANDARD)
     assert cfg["llm_provider"] == "anthropic"
-    assert cfg["deep_think_llm"] == "claude-opus-5-5"
-    assert cfg["quick_think_llm"] == "claude-sonnet-5-5"
+    assert cfg["deep_think_llm"] == "claude-opus-5-6"
+    assert cfg["quick_think_llm"] == "claude-sonnet-5-6"
     assert cfg["anthropic_thinking"] == "adaptive"
     assert cfg["anthropic_max_tokens"] == 32000
     assert cfg["anthropic_effort"] == "high"
@@ -55,7 +55,7 @@ def test_llm_block_literals(tmp_path):
     assert cfg["output_language"] == "Korean"
     assert set(cfg["role_models"]) == set(C.SWING_DEEP_ROLES)
     for spec in cfg["role_models"].values():
-        assert spec == {"provider": "anthropic", "model": "claude-opus-5-5",
+        assert spec == {"provider": "anthropic", "model": "claude-opus-5-6",
                         "anthropic_effort": "xhigh"}
 
 

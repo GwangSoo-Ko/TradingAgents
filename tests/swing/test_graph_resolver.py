@@ -22,9 +22,9 @@ from tradingagents.swing.store import SwingStore, store_path_for
 QUICK_ENTRY_ROLES = (C.ROLE_SETUP, C.ROLE_CATALYST, C.ROLE_SENTIMENT, C.ROLE_ADVOCATE,
                      C.ROLE_SKEPTIC, C.ROLE_TRADER, C.ROLE_CRITIC)
 _SHARED = {"max_tokens": 32000, "thinking": "adaptive"}
-QUICK_CONSTRUCTION = {"provider": "anthropic", "model": "claude-sonnet-5-5",
+QUICK_CONSTRUCTION = {"provider": "anthropic", "model": "claude-sonnet-5-6",
                       "base_url": None, "kwargs": {"effort": "high", **_SHARED}}
-DEEP_CONSTRUCTION = {"provider": "anthropic", "model": "claude-opus-5-5",
+DEEP_CONSTRUCTION = {"provider": "anthropic", "model": "claude-opus-5-6",
                      "base_url": None, "kwargs": {"effort": "xhigh", **_SHARED}}
 BORROWED = ("_provider_kwargs_for", "_base_url_for", "_build_cached", "_llm_for_tier")
 OFF = C.RunFlags(C.LIVE_OFF)
@@ -63,7 +63,7 @@ def test_deep_role_takes_the_role_path(tmp_path, monkeypatch):
     assert deep is not quick
     assert graph._llm_for(C.ROLE_REVIEWER) is deep  # same spec -> one client (dedup)
     assert book.constructions == [QUICK_CONSTRUCTION, DEEP_CONSTRUCTION]
-    assert (deep.model_name, quick.model_name) == ("claude-opus-5-5", "claude-sonnet-5-5")
+    assert (deep.model_name, quick.model_name) == ("claude-opus-5-6", "claude-sonnet-5-6")
 
 
 def test_max_retries_reaches_both_tiers(tmp_path, monkeypatch):
@@ -72,7 +72,7 @@ def test_max_retries_reaches_both_tiers(tmp_path, monkeypatch):
     graph._llm_for(C.ROLE_TRADER)
     graph._llm_for(C.ROLE_PM)
     assert [c["kwargs"].get("max_retries") for c in book.constructions] == [3, 3]
-    assert [c["model"] for c in book.constructions] == ["claude-sonnet-5-5", "claude-opus-5-5"]
+    assert [c["model"] for c in book.constructions] == ["claude-sonnet-5-6", "claude-opus-5-6"]
     assert {k: v for k, v in book.constructions[1]["kwargs"].items() if k != "max_retries"} == (
         DEEP_CONSTRUCTION["kwargs"])
 

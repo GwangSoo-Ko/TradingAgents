@@ -62,7 +62,7 @@ EXAMPLE_SLEEVE = (
 def _run(monkeypatch, script, state=None):
     book = install_fake_llm(monkeypatch, {C.ROLE_PM: {"structured": script}})
     counter = SwingCallCounter(cap=16)
-    node = make_pm_node(book.llm(role=C.ROLE_PM, model="claude-opus-5-5"), counter)
+    node = make_pm_node(book.llm(role=C.ROLE_PM, model="claude-opus-5-6"), counter)
     return run_node(node, full_state() if state is None else state, counter), book
 
 
@@ -418,7 +418,7 @@ def test_memo_check_after_a_prose_reask_is_not_reasked(monkeypatch, capsys):
 def test_memo_reask_skipped_on_budget(monkeypatch, capsys):
     book = install_fake_llm(monkeypatch, {C.ROLE_PM: {"structured": [MEMO_GAP, PM_ENTER]}})
     counter = SwingCallCounter(cap=1)
-    node = make_pm_node(book.llm(role=C.ROLE_PM, model="claude-opus-5-5"), counter)
+    node = make_pm_node(book.llm(role=C.ROLE_PM, model="claude-opus-5-6"), counter)
     update = run_node(node, full_state(), counter)
     assert update["swing_pm_obj"] is None
     assert update["swing_llm_log"] == [

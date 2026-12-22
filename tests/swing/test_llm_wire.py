@@ -14,12 +14,13 @@ import importlib
 import json
 
 import pytest
+from langchain_core.messages import HumanMessage, SystemMessage
 
 from tests.swing.test_graph_resolver import resolver_graph
 from tradingagents.graph import trading_graph as tg
 from tradingagents.llm_clients.claude_structured import auto_tool_structured_output
 from tradingagents.swing import contract as C
-from tradingagents.swing.agents.llm import SingleCallTools
+from tradingagents.swing.agents.llm import SingleCallTools, reask_once
 from tradingagents.swing.agents.picks import SwingCatalystPick
 
 
@@ -39,7 +40,8 @@ def wire(monkeypatch):
             bodies.append(body)
             reply = {"id": "msg_1", "type": "message", "role": "assistant",
                      "model": body["model"], "stop_reason": "tool_use", "stop_sequence": None,
-                     "content": [{"type": "tool_use", "id": "toolu_1",
+                     "content": [{"type": "thinking", "thinking": "", "signature": "sig-wire"},
+                                 {"type": "tool_use", "id": "toolu_1",
                                   "name": body["tools"][0]["name"], "input": {}}],
                      "usage": {"input_tokens": 1, "output_tokens": 1}}
             return _lib.Response(200, json=reply, request=request)
@@ -58,8 +60,8 @@ def wire(monkeypatch):
 
 
 @pytest.mark.parametrize(("role", "model", "effort"), [
-    (C.ROLE_TRADER, "claude-sonnet-5-5", "high"),
-    (C.ROLE_PM, "claude-opus-5-5", "xhigh"),
+    (C.ROLE_TRADER, "claude-sonnet-5-6", "high"),
+    (C.ROLE_PM, "claude-opus-5-6", "xhigh"),
 ])
 def test_swing_structured_request_body_on_the_real_anthropic_stack(tmp_path, wire, role, model,
                                                                    effort):
@@ -75,3 +77,22 @@ def test_swing_structured_request_body_on_the_real_anthropic_stack(tmp_path, wir
     assert body["max_tokens"] == 32000
     assert body.get("stream") in (None, False)
     assert len(body["tools"]) == 1
+    assert not {"temperature", "top_p", "top_k"} & set(body)
+
+
+def test_swing_re_ask_replays_no_thinking_block(tmp_path, wire):
+    """Claude 5.6 answers 400 to a request that returns a thinking block after anything before
+    it changed. The re-ask never replays the reply (R10), so it carries no block at all."""
+    llm = resolver_graph(tmp_path)._llm_for(C.ROLE_PM)
+    messages = [SystemMessage("system block"), HumanMessage("ping")]
+    out = auto_tool_structured_output(SingleCallTools(llm), SwingCatalystPick,
+                                      include_raw=True).invoke(messages)
+    assert out["parsing_error"] is not None  # ``input: {}`` does not validate
+    reask_once(llm, SwingCatalystPick, messages, "correction line")
+    first, second = wire
+    assert (second["system"], second["tools"]) == (first["system"], first["tools"])
+    assert second["tool_choice"] == first["tool_choice"]
+    assert [m["role"] for m in second["messages"]] == ["user"]
+    assert "sig-wire" not in json.dumps(second) and '"thinking", "' not in json.dumps(second)
+    text = json.dumps(second["messages"])
+    assert "ping" in text and "correction line" in text

@@ -23,7 +23,7 @@ answered from the role's ``"structured"`` script:
 
 Any other call is ``"chat"`` and is answered from ``"text"`` (a string, ``"cut"`` -- partial
 text stopped at ``max_tokens``, ``"refuse"`` -- partial text stopped at ``refusal``,
-``"raise"`` or a list consumed the same way; default ``"(scripted) <role> plain text"``). Like the real Claude Opus/Sonnet 5.5, a request that
+``"raise"`` or a list consumed the same way; default ``"(scripted) <role> plain text"``). Like the real Claude Opus/Sonnet 5.6, a request that
 carries a forced ``tool_choice`` is answered with the API's 400 (``FakeBadRequest``); binding one
 is not an error, as with the real ``ChatAnthropicVertex``. Every reply carries ``DEFAULT_USAGE``. The scripts below are JSON-native, so the subprocess
 scenarios reuse them.
@@ -122,7 +122,7 @@ class LLMBook:
         return FakeClient(self, model or "", callbacks=kwargs.get("callbacks"))
 
     def llm(self, *, role: str | None = None,
-            model: str = "claude-sonnet-5-5") -> ScriptedChatModel:
+            model: str = "claude-sonnet-5-6") -> ScriptedChatModel:
         return ScriptedChatModel(book=self, model_name=model, role=role)
 
     def bound_tool(self, index: int = -1) -> dict:

@@ -166,9 +166,9 @@ def test_header_role_table(tmp_path):
     rows = [ln for ln in header.splitlines() if ln.startswith("| swing_")]
     assert [r.split(" | ")[0][2:] for r in rows] == list(SWING_ROLE_ORDER)
     assert len(rows) == 11 and set(SWING_ROLE_ORDER) == C.SWING_ROLE_KEYS
-    assert "| swing_portfolio_manager | anthropic | claude-opus-5-5 | xhigh |" in rows
-    assert "| swing_position_reviewer | anthropic | claude-opus-5-5 | xhigh |" in rows
-    assert "| swing_trader | anthropic | claude-sonnet-5-5 | high |" in rows
+    assert "| swing_portfolio_manager | anthropic | claude-opus-5-6 | xhigh |" in rows
+    assert "| swing_position_reviewer | anthropic | claude-opus-5-6 | xhigh |" in rows
+    assert "| swing_trader | anthropic | claude-sonnet-5-6 | high |" in rows
 
 
 def test_complete_report_has_no_rating_label_or_trade_plan_token(tmp_path):

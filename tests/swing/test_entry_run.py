@@ -439,7 +439,7 @@ def test_workflow_names(tmp_path, monkeypatch):
     assert book.constructions == []
     assert graph.workflow("standard") is graph.workflow("standard")
     assert [(c["provider"], c["model"]) for c in book.constructions] == [
-        ("anthropic", "claude-sonnet-5-5"), ("anthropic", "claude-opus-5-5")]
+        ("anthropic", "claude-sonnet-5-6"), ("anthropic", "claude-opus-5-6")]
     with pytest.raises(ValueError):
         graph.workflow("entry")
     assert book.calls == []

@@ -104,7 +104,7 @@ def test_single_call_tools_keeps_another_choice_and_a_rejecting_model(monkeypatc
     first = book.tool_bindings[-1]["tool_choice"]
     first["type"] = "changed"  # a copy per use: a caller that edits it leaves the constant
     assert L.SINGLE_CALL_TOOL_CHOICE == SINGLE_CALL
-    monkeypatch.setattr(L, "PARALLEL_OFF_REJECTED_MODELS", frozenset({"claude-sonnet-5-5"}))
+    monkeypatch.setattr(L, "PARALLEL_OFF_REJECTED_MODELS", frozenset({"claude-sonnet-5-6"}))
     L.SingleCallTools(book.llm()).bind_tools([_Pick], tool_choice="auto")
     assert book.tool_bindings[-1]["tool_choice"] == "auto"
 
@@ -113,7 +113,7 @@ def test_single_call_tools_reads_the_model_name_from_model_when_model_name_is_ab
     """NormalizedChatAnthropic names its model in ``model`` and has no ``model_name``."""
 
     class _ModelOnly:
-        model = "claude-sonnet-5-5"
+        model = "claude-sonnet-5-6"
 
         def __init__(self):
             self.bound = []
@@ -126,7 +126,7 @@ def test_single_call_tools_reads_the_model_name_from_model_when_model_name_is_ab
     llm = _ModelOnly()
     L.SingleCallTools(llm).bind_tools([_Pick], tool_choice="auto")
     assert llm.bound[-1] == SINGLE_CALL
-    monkeypatch.setattr(L, "PARALLEL_OFF_REJECTED_MODELS", frozenset({"claude-sonnet-5-5"}))
+    monkeypatch.setattr(L, "PARALLEL_OFF_REJECTED_MODELS", frozenset({"claude-sonnet-5-6"}))
     L.SingleCallTools(llm).bind_tools([_Pick], tool_choice="auto")
     assert llm.bound[-1] == "auto"
 

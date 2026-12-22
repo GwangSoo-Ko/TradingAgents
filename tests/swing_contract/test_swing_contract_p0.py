@@ -386,7 +386,7 @@ def test_hostile_long_term_settings_cannot_change_the_llm_block(tmp_path):
     assert base.rc == 0, base.stderr[-4000:]
     assert base.captures["bootstrap_mode"] == "library"
     constructions, setup = _llm_block(base)
-    assert [c[:2] for c in constructions][:1] == [("anthropic", "claude-sonnet-5-5")]
+    assert [c[:2] for c in constructions][:1] == [("anthropic", "claude-sonnet-5-6")]
     assert len(setup) == 1 and setup[0]
     env_dir, dotenv_dir = tmp_path / "env", tmp_path / "dotenv"
     in_env = _entry_run(tmp_path, run_dir=env_dir, extra={

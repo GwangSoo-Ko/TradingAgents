@@ -16,16 +16,16 @@ from tradingagents.swing.agents.llm import UNATTRIBUTED_ROLE
 from tradingagents.swing.config import build_swing_config
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "smoke_swing_anthropic.py"
-QUICK_LINE = ("swing_trader anthropic claude-sonnet-5-5 effort=high thinking=adaptive "
+QUICK_LINE = ("swing_trader anthropic claude-sonnet-5-6 effort=high thinking=adaptive "
               "max_tokens=32000")
-DEEP_LINE = ("swing_portfolio_manager anthropic claude-opus-5-5 effort=xhigh "
+DEEP_LINE = ("swing_portfolio_manager anthropic claude-opus-5-6 effort=xhigh "
              "thinking=adaptive max_tokens=32000")
 KEY = "sk-ant-not-a-real-key-0123456789"
 PLANNED = [
-    {"role": "swing_trader", "provider": "anthropic", "model": "claude-sonnet-5-5",
+    {"role": "swing_trader", "provider": "anthropic", "model": "claude-sonnet-5-6",
      "effort": "high", "thinking": "adaptive", "max_tokens": 32000},
     {"role": "swing_portfolio_manager", "provider": "anthropic",
-     "model": "claude-opus-5-5", "effort": "xhigh", "thinking": "adaptive", "max_tokens": 32000},
+     "model": "claude-opus-5-6", "effort": "xhigh", "thinking": "adaptive", "max_tokens": 32000},
 ]
 # One argument set that validates as both SwingCatalystPick and SwingPMPick (extra keys are
 # ignored by the pick schemas), so the fake answers both cases whatever its call order.
@@ -54,8 +54,8 @@ def test_dry_run_needs_no_key_and_prints_the_anthropic_pairs(smoke, monkeypatch,
     out = capsys.readouterr().out
     assert QUICK_LINE in out
     assert DEEP_LINE in out
-    assert "anthropic claude-sonnet-5-5 effort=high" in out
-    assert "anthropic claude-opus-5-5 effort=xhigh" in out
+    assert "anthropic claude-sonnet-5-6 effort=high" in out
+    assert "anthropic claude-opus-5-6 effort=xhigh" in out
     assert "vertex" not in out.lower() and "GOOGLE_CLOUD" not in out
     assert "project=" not in out and "location=" not in out
 
@@ -124,9 +124,9 @@ def test_live_path_builds_swing_clients_and_reports_ok(smoke, monkeypatch, capsy
     assert all("requests=1 miss=-" in line for line in lines)
     assert "RESULT: both calls answered through the tool" in out
     assert [(c["provider"], c["model"], c["kwargs"]) for c in book.constructions] == [
-        ("anthropic", "claude-sonnet-5-5",
+        ("anthropic", "claude-sonnet-5-6",
          {"effort": "high", "max_tokens": 32000, "thinking": "adaptive"}),
-        ("anthropic", "claude-opus-5-5",
+        ("anthropic", "claude-opus-5-6",
          {"effort": "xhigh", "max_tokens": 32000, "thinking": "adaptive"}),
     ]
 

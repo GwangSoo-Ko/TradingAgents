@@ -22,8 +22,9 @@ from tradingagents.swing import contract as C
 from tradingagents.swing.quant import sessions
 from tradingagents.swing.rules import RULES, RulesError, validate_rules
 
-# (model, anthropic_effort) pairs production already runs (main.build_config) -- Anthropic API direct.
-VERIFIED_EFFORT_PAIRS = frozenset({("claude-sonnet-5-5", "high"), ("claude-opus-5-5", "xhigh")})
+# (model, anthropic_effort) pairs main.build_config runs -- Anthropic API direct.
+# 실측 = CHANGELOG 의 5.6 항목, 실측 통과 전 push 금지.
+VERIFIED_EFFORT_PAIRS = frozenset({("claude-sonnet-5-6", "high"), ("claude-opus-5-6", "xhigh")})
 # The long-term roots main.py would use with the same environment (default_config.py:77-78).
 LT_RESULTS_DEFAULT = "~/.tradingagents/logs"
 LT_CACHE_DEFAULT = "~/.tradingagents/cache"
@@ -33,8 +34,8 @@ _LT_REPORTS_DIR = "reports"
 _LT_CHECKPOINTS_DIR = "checkpoints"
 _DIGITS_RE = re.compile(r"[0-9]+")
 
-_DEEP_MODEL = "claude-opus-5-5"
-_QUICK_MODEL = "claude-sonnet-5-5"
+_DEEP_MODEL = "claude-opus-5-6"
+_QUICK_MODEL = "claude-sonnet-5-6"
 _PROVIDER = "anthropic"
 
 

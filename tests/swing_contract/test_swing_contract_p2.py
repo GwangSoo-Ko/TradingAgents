@@ -44,9 +44,9 @@ US_ENTRY = ["entry", "ACME", "20260917"]
 B1 = {key: value for key, value in GOLDEN_SHADOW.items() if key != "pm_decision"}
 EIGHT_ROLES = sorted(ENTER_ROLES)
 EXECUTION_FIELDS = ("entry", "stop", "target", "exit_rules", "sizing")
-QUICK_BLOCK = ("anthropic", "claude-sonnet-5-5",
+QUICK_BLOCK = ("anthropic", "claude-sonnet-5-6",
                {"effort": "high", "max_tokens": 32000, "thinking": "adaptive"})
-DEEP_BLOCK = ("anthropic", "claude-opus-5-5",
+DEEP_BLOCK = ("anthropic", "claude-opus-5-6",
               {"effort": "xhigh", "max_tokens": 32000, "thinking": "adaptive"})
 CRITIC_REJECT = {"verdict": "reject", "concern_codes": ["gap_risk"],
                  "critique": "A gap over the open would skip the stop."}
