@@ -26,16 +26,18 @@ Fork additions (not yet in an upstream release).
     빼서 모델이 그 추론을 잃었다(5.5 도 같았다). **입력 토큰이 그만큼 는다.** 다른 역할의
     요청에는 실리지 않는다. 체크포인트 서명에 출력 언어와 공급자가 들어가, 둘 중 하나를
     바꾼 재실행과 이 변경 전에 남은 체크포인트는 처음부터 다시 돈다. 서명에 모델 이름과 코드·
-    파이썬 판은 없다: `--checkpoint` 로 돌다 도구 루프 중간에 멈춘 판을 모델이나 판을 바꾼 뒤
-    이으면 400 이 되풀이될 수 있다. 그때는 `--clear-checkpoints` 로 지우고 처음부터 돈다
-    (`main.py` 는 체크포인트를 켜지 않는다).
+    파이썬 버전은 없다: `--checkpoint` 로 돌다 도구 루프 중간에 멈춘 실행을 모델이나 라이브러리
+    버전을 바꾼 뒤 이으면 400 이 되풀이될 수 있다. 그때는 `--clear-checkpoints` 로 지우고(모든
+    종목의 체크포인트가 지워진다) 처음부터 돈다. `main.py` 는 `TRADINGAGENTS_CHECKPOINT_ENABLED`
+    를 주지 않으면 켜지 않는다(alpha-pulse 는 `false` 로 고정한다).
   - 실측(2026-12-23, 서버 판 anthropic 1.2.0 · langchain-anthropic 1.7.0): 스모크 둘과 005930.KS
     장기 분석 한 판, 요청 22번 모두 200(`end_turn` 9 · `tool_use` 13). Opus 출력 최대 6,958 /
     32,000 토큰. 도구 턴 응답 6개의 블록 순서 4가지(`tool_use` 만 · 생각 → `tool_use` · 생각 → 글
     → `tool_use` · 생각 둘 → `tool_use`)에서 다음 요청이 받아들여졌다. 구조화 네 역할은 모두
     `tool_use` 로 답했다. 공백뿐인 글 블록이 생각 블록 앞에 오는 응답은 22번 중 0번이었다 — 나오면
     그 분석 한 건이 400 으로 실패한다(조용히 틀리지 않는다). `redacted_thinking` 과 도구 호출
-    중간에 잘린 응답은 나오지 않아 확인하지 못했다.
+    중간에 잘린 응답은 나오지 않아 확인하지 못했다. swing 은 스모크의 작은 호출 둘만 쟀고 전체
+    실행은 재지 않았다.
 - **`main.py` 의 Claude 호출이 Vertex 에서 직접 Anthropic API 로 옮겨졌다.** `main.build_config()` 의 계층 공급자와 role_models 두 심판(Research /
   Portfolio Manager)이 `anthropic` 이 되었다. **운영자는 `ANTHROPIC_API_KEY` 를 줘야 한다**
   (환경 변수 또는 `.env`). `GOOGLE_CLOUD_PROJECT`·ADC·`[vertex]` extra 는 main.py 에 더는

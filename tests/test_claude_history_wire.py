@@ -197,7 +197,7 @@ def test_a_tool_loop_returns_every_block_as_received_and_only_appends(ran):
     assert [len(c) for c in conversations] == [TOOL_ROUNDS + 1] * ANALYSTS, conversations
     for numbers in conversations:
         first = ran.bodies[numbers[0]]
-        for before, after in zip(numbers, numbers[1:]):
+        for before, after in zip(numbers, numbers[1:], strict=False):
             previous, body = ran.bodies[before], ran.bodies[after]
             assert _wire_bytes(body.get("system")) == _wire_bytes(first.get("system"))
             assert _wire_bytes(body["tools"]) == _wire_bytes(first["tools"])
