@@ -1,7 +1,7 @@
 """Structured output for Claude without a forced tool call.
 
-Claude Opus 5.5 and Sonnet 5.5 answer a forced ``tool_choice`` (``{"type": "tool"}``
-or ``"any"``) with a 400 -- 'tool_choice: type "tool" and "any" are not supported
+Claude Opus 5.6 / 5.5 and Sonnet 5.6 / 5.5 answer a forced ``tool_choice``
+(``{"type": "tool"}`` or ``"any"``) with a 400 -- 'tool_choice: type "tool" and "any" are not supported
 for this model.' -- and that forced call is exactly what
 ``ChatAnthropicVertex.with_structured_output`` sends. The API's native
 alternative, ``output_config.format``, fails on ``PortfolioDecision`` with
@@ -132,7 +132,7 @@ class ClaudeStructuredOutput:
     두 Claude 채팅 클래스가 LangChain 기반 클래스보다 앞(MRO)에 두는 단 하나의 mixin:
     ``NormalizedChatAnthropic``(직접 Anthropic API)과 ``NormalizedChatAnthropicVertex``
     (Vertex). 기반 클래스의 ``with_structured_output`` 은 스키마 tool 을 강제하고,
-    Claude Opus 5.5 / Sonnet 5.5 는 이를 400 으로 거절한다(모듈 docstring 참고).
+    Claude Opus·Sonnet 5.6 과 5.5 는 이를 400 으로 거절한다(모듈 docstring 참고).
     ``method`` 등 LangChain 의 다른 인자는 예전처럼 받기만 하고 쓰지 않는다.
     """
 

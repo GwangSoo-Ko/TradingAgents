@@ -54,7 +54,7 @@ class NormalizedChatAnthropic(ClaudeStructuredOutput, ChatAnthropic):
     구조화 출력은 공용 ``ClaudeStructuredOutput`` mixin(Vertex Claude 클라이언트와
     같은 것)을 거친다: 스키마가 유일한 tool 이고 ``tool_choice`` 는 ``"auto"`` 다.
     ChatAnthropic 자신의 ``with_structured_output`` 은 (thinking 이 없으면) tool 을
-    강제하고, Claude Opus 5.5 / Sonnet 5.5 는 이를 400 으로 돌려준다.
+    강제하고, Claude Opus·Sonnet 5.6 과 5.5 는 이를 400 으로 돌려준다.
     """
 
     def invoke(self, input, config=None, **kwargs):
